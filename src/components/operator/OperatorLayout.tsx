@@ -34,6 +34,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import ThemeToggle from '@/components/ThemeToggle'
 
 const NAV_ITEMS = [
   { to: '/operator', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -280,7 +281,8 @@ export default function OperatorLayout({
             </h2>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
             {/* Notification Bell */}
             <Popover open={notifOpen} onOpenChange={handleOpenNotif}>
               <PopoverTrigger asChild>

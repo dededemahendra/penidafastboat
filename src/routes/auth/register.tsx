@@ -105,7 +105,7 @@ function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-12">
+    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-6 sm:py-12">
       <div className="w-full max-w-md">
         {/* Logo & branding */}
         <div className="mb-8 text-center">

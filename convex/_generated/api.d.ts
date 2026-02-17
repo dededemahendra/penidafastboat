@@ -13,6 +13,7 @@ import type * as bookings from "../bookings.js";
 import type * as government from "../government.js";
 import type * as http from "../http.js";
 import type * as lib_constants from "../lib/constants.js";
+import type * as lib_midtrans from "../lib/midtrans.js";
 import type * as operator from "../operator.js";
 import type * as payments from "../payments.js";
 import type * as routes from "../routes.js";
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   government: typeof government;
   http: typeof http;
   "lib/constants": typeof lib_constants;
+  "lib/midtrans": typeof lib_midtrans;
   operator: typeof operator;
   payments: typeof payments;
   routes: typeof routes;

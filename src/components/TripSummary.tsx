@@ -1,5 +1,6 @@
 import { Clock, MapPin, Ship, Users, Calendar, Info } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { formatCurrency } from '@/lib/booking'
 import { RETRIBUTION_FEE_PER_FOREIGN_PASSENGER } from '@/lib/constants'
@@ -19,6 +20,7 @@ interface TripSummaryProps {
   basePrice: number
   retributionFee: number
   totalPrice: number
+  label?: string
 }
 
 export default function TripSummary({
@@ -32,11 +34,21 @@ export default function TripSummary({
   basePrice,
   retributionFee,
   totalPrice,
+  label,
 }: TripSummaryProps) {
   return (
     <Card className="overflow-hidden">
       <CardHeader className="bg-muted/30 pb-4">
-        <CardTitle className="text-lg">Trip Summary</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          {label ? (
+            <>
+              <Badge variant="outline" className="text-xs">{label}</Badge>
+              Trip Summary
+            </>
+          ) : (
+            'Trip Summary'
+          )}
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 p-5">
         {/* Route */}

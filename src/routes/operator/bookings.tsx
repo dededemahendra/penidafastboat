@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useQuery } from 'convex/react'
+import { useQuery, useMutation } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import { useOperatorAuth } from '@/lib/operator'
 import { formatCurrency } from '@/lib/booking'
@@ -26,6 +26,18 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { toast } from 'sonner'
+import {
   Ticket,
   X,
   Search,
@@ -36,6 +48,8 @@ import {
   MapPin,
   Clock,
   DollarSign,
+  Loader2,
+  XCircle,
 } from 'lucide-react'
 
 export const Route = createFileRoute('/operator/bookings')({
@@ -50,6 +64,20 @@ function BookingsPage() {
   const [paymentFilter, setPaymentFilter] = useState('')
   const [bookingFilter, setBookingFilter] = useState('')
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const cancelBooking = useMutation(api.bookings.cancelBooking)
+
+  async function handleCancel(bookingId: string) {
+    setCancellingId(bookingId)
+    try {
+      await cancelBooking({ bookingId: bookingId as any })
+      toast.success('Booking cancelled successfully')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to cancel booking')
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   const bookings = useQuery(
     api.bookings.listByTenant,
@@ -195,6 +223,7 @@ function BookingsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -335,6 +364,60 @@ function BookingsPage() {
                                 ))}
                               </div>
                             </div>
+                            {booking.bookingStatus === 'confirmed' &&
+                              !booking.isCheckedIn && (
+                                <>
+                                  <Separator />
+                                  <div className="flex justify-end">
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button
+                                          variant="destructive"
+                                          size="sm"
+                                          disabled={cancellingId === booking._id}
+                                        >
+                                          {cancellingId === booking._id ? (
+                                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                          ) : (
+                                            <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                                          )}
+                                          Cancel Booking
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>
+                                            Cancel Booking?
+                                          </AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            This will cancel booking{' '}
+                                            <span className="font-mono font-semibold">
+                                              {booking.bookingReference}
+                                            </span>
+                                            .
+                                            {booking.paymentStatus === 'paid'
+                                              ? ' The payment will be marked as refunded.'
+                                              : ' This action cannot be undone.'}
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>
+                                            Keep Booking
+                                          </AlertDialogCancel>
+                                          <AlertDialogAction
+                                            onClick={() =>
+                                              handleCancel(booking._id)
+                                            }
+                                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                          >
+                                            Yes, Cancel
+                                          </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  </div>
+                                </>
+                              )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -344,6 +427,7 @@ function BookingsPage() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

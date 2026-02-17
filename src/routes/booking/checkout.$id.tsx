@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useMutation, useQuery } from 'convex/react'
-import { useState } from 'react'
+import { useAction, useMutation, useQuery } from 'convex/react'
+import { useEffect, useState } from 'react'
 import {
   CreditCard,
   CheckCircle,
@@ -13,6 +13,7 @@ import {
   Smartphone,
   ArrowLeft,
   Clock,
+  Repeat,
 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
@@ -22,6 +23,7 @@ import BookingStatusBadge from '@/components/BookingStatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import { Badge } from '@/components/ui/badge'
 
 export const Route = createFileRoute('/booking/checkout/$id')({
   component: CheckoutPage,
@@ -37,6 +39,34 @@ function CheckoutPage() {
     bookingId: id as Id<'bookings'>,
   })
   const simulatePayment = useMutation(api.payments.simulatePayment)
+  const confirmPayment = useMutation(api.payments.confirmPayment)
+  const createSnapToken = useAction(api.payments.createSnapToken)
+
+  const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY as string | undefined
+  const isSnapEnabled = !!clientKey
+
+  // Load Midtrans Snap.js script
+  useEffect(() => {
+    if (!clientKey) return
+    if (document.getElementById('midtrans-snap-script')) return
+
+    const script = document.createElement('script')
+    script.id = 'midtrans-snap-script'
+    script.src = clientKey.startsWith('SB-')
+      ? 'https://app.sandbox.midtrans.com/snap/snap.js'
+      : 'https://app.midtrans.com/snap/snap.js'
+    script.setAttribute('data-client-key', clientKey)
+    script.async = true
+    document.head.appendChild(script)
+  }, [clientKey])
+
+  const linkedBooking = booking?.linkedBooking ?? null
+  const isRoundTrip = !!linkedBooking
+
+  // Calculate combined total for round-trip
+  const totalAmount = isRoundTrip
+    ? booking!.totalPrice + linkedBooking!.totalPrice
+    : booking?.totalPrice ?? 0
 
   // Redirect to confirmation if already paid
   if (booking?.paymentStatus === 'paid') {
@@ -51,17 +81,58 @@ function CheckoutPage() {
     setError(null)
     setPaying(true)
 
+    if (!isSnapEnabled) {
+      // Fallback to simulated payment
+      try {
+        const result = await simulatePayment({
+          bookingId: id as Id<'bookings'>,
+        })
+        navigate({
+          to: '/booking/$id',
+          params: { id: result.bookingReference },
+        })
+      } catch (err: any) {
+        setError(err.message || 'Payment failed')
+      } finally {
+        setPaying(false)
+      }
+      return
+    }
+
     try {
-      const result = await simulatePayment({
+      const { token } = await createSnapToken({
         bookingId: id as Id<'bookings'>,
       })
-      navigate({
-        to: '/booking/$id',
-        params: { id: result.bookingReference },
+
+      window.snap.pay(token, {
+        onSuccess: async () => {
+          // Confirm payment client-side (backup in case webhook is delayed)
+          try {
+            await confirmPayment({ bookingId: id as Id<'bookings'> })
+          } catch {
+            // Ignore — webhook will handle it, or already paid
+          }
+          navigate({
+            to: '/booking/$id',
+            params: { id: booking!.bookingReference },
+          })
+        },
+        onPending: () => {
+          navigate({
+            to: '/booking/$id',
+            params: { id: booking!.bookingReference },
+          })
+        },
+        onError: () => {
+          setError('Payment failed. Please try again.')
+          setPaying(false)
+        },
+        onClose: () => {
+          setPaying(false)
+        },
       })
     } catch (err: any) {
-      setError(err.message || 'Payment failed')
-    } finally {
+      setError(err.message || 'Failed to initiate payment')
       setPaying(false)
     }
   }
@@ -73,7 +144,7 @@ function CheckoutPage() {
           <div className="h-5 w-32 animate-pulse rounded bg-muted" />
           <div className="h-8 w-48 animate-pulse rounded bg-muted" />
         </div>
-        <div className="grid gap-8 lg:grid-cols-5">
+        <div className="grid gap-6 lg:gap-8 lg:grid-cols-5">
           <div className="space-y-4 lg:col-span-3">
             <div className="h-64 animate-pulse rounded-lg bg-muted" />
           </div>
@@ -115,14 +186,30 @@ function CheckoutPage() {
 
       {/* Page Header */}
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-          Checkout
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+            Checkout
+          </h1>
+          {isRoundTrip && (
+            <Badge variant="secondary" className="gap-1">
+              <Repeat className="h-3 w-3" />
+              Round-trip
+            </Badge>
+          )}
+        </div>
         <p className="mt-1 text-muted-foreground">
           Complete your payment for booking{' '}
           <span className="font-mono font-semibold text-foreground">
             {booking.bookingReference}
           </span>
+          {isRoundTrip && linkedBooking && (
+            <>
+              {' '}&amp;{' '}
+              <span className="font-mono font-semibold text-foreground">
+                {linkedBooking.bookingReference}
+              </span>
+            </>
+          )}
         </p>
       </div>
 
@@ -154,7 +241,7 @@ function CheckoutPage() {
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-5">
+      <div className="grid gap-6 lg:gap-8 lg:grid-cols-5">
         {/* Payment */}
         <div className="space-y-6 lg:col-span-3">
           {/* Booking info card */}
@@ -163,11 +250,16 @@ function CheckoutPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    Booking Reference
+                    Booking Reference{isRoundTrip ? 's' : ''}
                   </p>
                   <p className="font-mono text-lg font-bold text-foreground">
                     {booking.bookingReference}
                   </p>
+                  {isRoundTrip && linkedBooking && (
+                    <p className="font-mono text-sm text-muted-foreground">
+                      {linkedBooking.bookingReference}
+                    </p>
+                  )}
                 </div>
                 <BookingStatusBadge
                   paymentStatus={booking.paymentStatus}
@@ -187,7 +279,7 @@ function CheckoutPage() {
             </CardHeader>
             <CardContent className="space-y-4 p-5">
               {/* Simulated payment methods preview */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-muted/20 p-3 text-center">
                   <CreditCard className="h-5 w-5 text-muted-foreground" />
                   <span className="text-xs text-muted-foreground">
@@ -208,18 +300,20 @@ function CheckoutPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <div>
-                  <p className="font-medium text-foreground">
-                    Midtrans integration coming soon
-                  </p>
-                  <p className="mt-0.5">
-                    Payment gateway is being configured. Use the button below to
-                    simulate a successful payment for testing.
-                  </p>
+              {!isSnapEnabled && (
+                <div className="flex items-start gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div>
+                    <p className="font-medium text-foreground">
+                      Development Mode
+                    </p>
+                    <p className="mt-0.5">
+                      Payment gateway is not configured. Use the button below to
+                      simulate a successful payment for testing.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <Separator />
 
@@ -229,10 +323,13 @@ function CheckoutPage() {
                   <Wallet className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm font-medium text-foreground">
                     Amount to pay
+                    {isRoundTrip && (
+                      <span className="ml-1 text-xs text-muted-foreground">(2 trips)</span>
+                    )}
                   </span>
                 </div>
                 <span className="text-xl font-bold text-primary">
-                  {formatCurrency(booking.totalPrice)}
+                  {formatCurrency(totalAmount)}
                 </span>
               </div>
 
@@ -257,7 +354,7 @@ function CheckoutPage() {
                 ) : (
                   <>
                     <Lock className="mr-2 h-4 w-4" />
-                    Pay {formatCurrency(booking.totalPrice)}
+                    Pay {formatCurrency(totalAmount)}
                   </>
                 )}
               </Button>
@@ -278,7 +375,7 @@ function CheckoutPage() {
         </div>
 
         {/* Summary */}
-        <div className="lg:col-span-2 lg:sticky lg:top-24 lg:self-start">
+        <div className="space-y-4 lg:col-span-2 lg:sticky lg:top-24 lg:self-start">
           <TripSummary
             route={booking.route}
             tenant={booking.tenant}
@@ -290,7 +387,40 @@ function CheckoutPage() {
             basePrice={booking.basePrice}
             retributionFee={booking.retributionFee}
             totalPrice={booking.totalPrice}
+            label={isRoundTrip ? 'Outbound' : undefined}
           />
+
+          {isRoundTrip && linkedBooking && (
+            <>
+              <TripSummary
+                route={linkedBooking.route}
+                tenant={linkedBooking.tenant}
+                vessel={linkedBooking.vessel}
+                departureTime={linkedBooking.schedule?.departureTime ?? ''}
+                arrivalTime={linkedBooking.schedule?.arrivalTime ?? ''}
+                date={linkedBooking.departureDate}
+                passengerCount={linkedBooking.passengers.length}
+                basePrice={linkedBooking.basePrice}
+                retributionFee={linkedBooking.retributionFee}
+                totalPrice={linkedBooking.totalPrice}
+                label="Return"
+              />
+
+              <Card className="overflow-hidden border-primary/30">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Repeat className="h-4 w-4 text-primary" />
+                      <span className="font-semibold text-foreground">Round-trip Total</span>
+                    </div>
+                    <span className="text-xl font-bold text-primary">
+                      {formatCurrency(totalAmount)}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </div>
       </div>
     </div>

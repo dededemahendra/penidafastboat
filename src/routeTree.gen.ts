@@ -18,11 +18,13 @@ import { Route as OperatorIndexRouteImport } from './routes/operator/index'
 import { Route as GovernmentIndexRouteImport } from './routes/government/index'
 import { Route as OperatorSettingsRouteImport } from './routes/operator/settings'
 import { Route as OperatorSchedulesRouteImport } from './routes/operator/schedules'
+import { Route as OperatorRoutesRouteImport } from './routes/operator/routes'
 import { Route as OperatorRevenueRouteImport } from './routes/operator/revenue'
 import { Route as OperatorFleetRouteImport } from './routes/operator/fleet'
 import { Route as OperatorCheckInRouteImport } from './routes/operator/check-in'
 import { Route as OperatorBookingsRouteImport } from './routes/operator/bookings'
 import { Route as GovernmentRetributionsRouteImport } from './routes/government/retributions'
+import { Route as GovernmentReportsRouteImport } from './routes/government/reports'
 import { Route as GovernmentPassengersRouteImport } from './routes/government/passengers'
 import { Route as GovernmentOperatorsRouteImport } from './routes/government/operators'
 import { Route as BookingNewRouteImport } from './routes/booking/new'
@@ -77,6 +79,11 @@ const OperatorSchedulesRoute = OperatorSchedulesRouteImport.update({
   path: '/schedules',
   getParentRoute: () => OperatorRoute,
 } as any)
+const OperatorRoutesRoute = OperatorRoutesRouteImport.update({
+  id: '/routes',
+  path: '/routes',
+  getParentRoute: () => OperatorRoute,
+} as any)
 const OperatorRevenueRoute = OperatorRevenueRouteImport.update({
   id: '/revenue',
   path: '/revenue',
@@ -100,6 +107,11 @@ const OperatorBookingsRoute = OperatorBookingsRouteImport.update({
 const GovernmentRetributionsRoute = GovernmentRetributionsRouteImport.update({
   id: '/retributions',
   path: '/retributions',
+  getParentRoute: () => GovernmentRoute,
+} as any)
+const GovernmentReportsRoute = GovernmentReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => GovernmentRoute,
 } as any)
 const GovernmentPassengersRoute = GovernmentPassengersRouteImport.update({
@@ -155,11 +167,13 @@ export interface FileRoutesByFullPath {
   '/booking/new': typeof BookingNewRoute
   '/government/operators': typeof GovernmentOperatorsRoute
   '/government/passengers': typeof GovernmentPassengersRoute
+  '/government/reports': typeof GovernmentReportsRoute
   '/government/retributions': typeof GovernmentRetributionsRoute
   '/operator/bookings': typeof OperatorBookingsRoute
   '/operator/check-in': typeof OperatorCheckInRoute
   '/operator/fleet': typeof OperatorFleetRoute
   '/operator/revenue': typeof OperatorRevenueRoute
+  '/operator/routes': typeof OperatorRoutesRoute
   '/operator/schedules': typeof OperatorSchedulesRoute
   '/operator/settings': typeof OperatorSettingsRoute
   '/government/': typeof GovernmentIndexRoute
@@ -177,11 +191,13 @@ export interface FileRoutesByTo {
   '/booking/new': typeof BookingNewRoute
   '/government/operators': typeof GovernmentOperatorsRoute
   '/government/passengers': typeof GovernmentPassengersRoute
+  '/government/reports': typeof GovernmentReportsRoute
   '/government/retributions': typeof GovernmentRetributionsRoute
   '/operator/bookings': typeof OperatorBookingsRoute
   '/operator/check-in': typeof OperatorCheckInRoute
   '/operator/fleet': typeof OperatorFleetRoute
   '/operator/revenue': typeof OperatorRevenueRoute
+  '/operator/routes': typeof OperatorRoutesRoute
   '/operator/schedules': typeof OperatorSchedulesRoute
   '/operator/settings': typeof OperatorSettingsRoute
   '/government': typeof GovernmentIndexRoute
@@ -202,11 +218,13 @@ export interface FileRoutesById {
   '/booking/new': typeof BookingNewRoute
   '/government/operators': typeof GovernmentOperatorsRoute
   '/government/passengers': typeof GovernmentPassengersRoute
+  '/government/reports': typeof GovernmentReportsRoute
   '/government/retributions': typeof GovernmentRetributionsRoute
   '/operator/bookings': typeof OperatorBookingsRoute
   '/operator/check-in': typeof OperatorCheckInRoute
   '/operator/fleet': typeof OperatorFleetRoute
   '/operator/revenue': typeof OperatorRevenueRoute
+  '/operator/routes': typeof OperatorRoutesRoute
   '/operator/schedules': typeof OperatorSchedulesRoute
   '/operator/settings': typeof OperatorSettingsRoute
   '/government/': typeof GovernmentIndexRoute
@@ -228,11 +246,13 @@ export interface FileRouteTypes {
     | '/booking/new'
     | '/government/operators'
     | '/government/passengers'
+    | '/government/reports'
     | '/government/retributions'
     | '/operator/bookings'
     | '/operator/check-in'
     | '/operator/fleet'
     | '/operator/revenue'
+    | '/operator/routes'
     | '/operator/schedules'
     | '/operator/settings'
     | '/government/'
@@ -250,11 +270,13 @@ export interface FileRouteTypes {
     | '/booking/new'
     | '/government/operators'
     | '/government/passengers'
+    | '/government/reports'
     | '/government/retributions'
     | '/operator/bookings'
     | '/operator/check-in'
     | '/operator/fleet'
     | '/operator/revenue'
+    | '/operator/routes'
     | '/operator/schedules'
     | '/operator/settings'
     | '/government'
@@ -274,11 +296,13 @@ export interface FileRouteTypes {
     | '/booking/new'
     | '/government/operators'
     | '/government/passengers'
+    | '/government/reports'
     | '/government/retributions'
     | '/operator/bookings'
     | '/operator/check-in'
     | '/operator/fleet'
     | '/operator/revenue'
+    | '/operator/routes'
     | '/operator/schedules'
     | '/operator/settings'
     | '/government/'
@@ -366,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OperatorSchedulesRouteImport
       parentRoute: typeof OperatorRoute
     }
+    '/operator/routes': {
+      id: '/operator/routes'
+      path: '/routes'
+      fullPath: '/operator/routes'
+      preLoaderRoute: typeof OperatorRoutesRouteImport
+      parentRoute: typeof OperatorRoute
+    }
     '/operator/revenue': {
       id: '/operator/revenue'
       path: '/revenue'
@@ -399,6 +430,13 @@ declare module '@tanstack/react-router' {
       path: '/retributions'
       fullPath: '/government/retributions'
       preLoaderRoute: typeof GovernmentRetributionsRouteImport
+      parentRoute: typeof GovernmentRoute
+    }
+    '/government/reports': {
+      id: '/government/reports'
+      path: '/reports'
+      fullPath: '/government/reports'
+      preLoaderRoute: typeof GovernmentReportsRouteImport
       parentRoute: typeof GovernmentRoute
     }
     '/government/passengers': {
@@ -463,6 +501,7 @@ declare module '@tanstack/react-router' {
 interface GovernmentRouteChildren {
   GovernmentOperatorsRoute: typeof GovernmentOperatorsRoute
   GovernmentPassengersRoute: typeof GovernmentPassengersRoute
+  GovernmentReportsRoute: typeof GovernmentReportsRoute
   GovernmentRetributionsRoute: typeof GovernmentRetributionsRoute
   GovernmentIndexRoute: typeof GovernmentIndexRoute
 }
@@ -470,6 +509,7 @@ interface GovernmentRouteChildren {
 const GovernmentRouteChildren: GovernmentRouteChildren = {
   GovernmentOperatorsRoute: GovernmentOperatorsRoute,
   GovernmentPassengersRoute: GovernmentPassengersRoute,
+  GovernmentReportsRoute: GovernmentReportsRoute,
   GovernmentRetributionsRoute: GovernmentRetributionsRoute,
   GovernmentIndexRoute: GovernmentIndexRoute,
 }
@@ -483,6 +523,7 @@ interface OperatorRouteChildren {
   OperatorCheckInRoute: typeof OperatorCheckInRoute
   OperatorFleetRoute: typeof OperatorFleetRoute
   OperatorRevenueRoute: typeof OperatorRevenueRoute
+  OperatorRoutesRoute: typeof OperatorRoutesRoute
   OperatorSchedulesRoute: typeof OperatorSchedulesRoute
   OperatorSettingsRoute: typeof OperatorSettingsRoute
   OperatorIndexRoute: typeof OperatorIndexRoute
@@ -493,6 +534,7 @@ const OperatorRouteChildren: OperatorRouteChildren = {
   OperatorCheckInRoute: OperatorCheckInRoute,
   OperatorFleetRoute: OperatorFleetRoute,
   OperatorRevenueRoute: OperatorRevenueRoute,
+  OperatorRoutesRoute: OperatorRoutesRoute,
   OperatorSchedulesRoute: OperatorSchedulesRoute,
   OperatorSettingsRoute: OperatorSettingsRoute,
   OperatorIndexRoute: OperatorIndexRoute,

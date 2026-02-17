@@ -27,7 +27,7 @@ function GovernmentLayoutRoute() {
   return (
     <GovernmentLayout
       userName={session?.user?.name || 'Government'}
-      notificationCount={stats?.recentRetributions?.length ?? 0}
+      recentRetributions={stats?.recentRetributions ?? undefined}
     >
       <Outlet />
     </GovernmentLayout>

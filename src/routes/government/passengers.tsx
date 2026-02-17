@@ -12,7 +12,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
-import { Users, Globe, MapPin } from 'lucide-react'
+import { Label } from '@/components/ui/label'
+import { Users, Globe, MapPin, Calendar } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -43,24 +44,39 @@ function PassengersPage() {
 
   if (!stats) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+          <div className="h-5 w-72 animate-pulse rounded bg-muted" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />
+          ))}
+        </div>
+        <div className="h-72 animate-pulse rounded-lg bg-muted" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">
-        Passenger Statistics
-      </h1>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold text-foreground">
+          Passenger Statistics
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Foreign and domestic passenger analytics
+        </p>
+      </div>
 
       {/* Date Range */}
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="mb-1 block text-xs text-muted-foreground">
+          <Label className="mb-1.5 flex items-center gap-1.5 text-xs">
+            <Calendar className="h-3 w-3 text-muted-foreground" />
             From
-          </label>
+          </Label>
           <Input
             type="date"
             value={startDate}
@@ -68,9 +84,10 @@ function PassengersPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-muted-foreground">
+          <Label className="mb-1.5 flex items-center gap-1.5 text-xs">
+            <Calendar className="h-3 w-3 text-muted-foreground" />
             To
-          </label>
+          </Label>
           <Input
             type="date"
             value={endDate}
@@ -80,41 +97,41 @@ function PassengersPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-              <Users className="h-5 w-5 text-primary" />
+          <CardContent className="flex items-center gap-3 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+              <Users className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Total Passengers</p>
-              <p className="text-xl font-bold">{stats.totalPassengers}</p>
+              <p className="text-xs text-muted-foreground">Total Passengers</p>
+              <p className="text-lg font-bold">{stats.totalPassengers}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-500/10">
-              <Globe className="h-5 w-5 text-orange-500" />
+          <CardContent className="flex items-center gap-3 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500/10">
+              <Globe className="h-4 w-4 text-orange-500" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Foreign Passengers
               </p>
-              <p className="text-xl font-bold">{stats.foreignPassengers}</p>
+              <p className="text-lg font-bold">{stats.foreignPassengers}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-500/10">
-              <Users className="h-5 w-5 text-green-500" />
+          <CardContent className="flex items-center gap-3 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-500/10">
+              <Users className="h-4 w-4 text-green-500" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Domestic Passengers
               </p>
-              <p className="text-xl font-bold">{stats.domesticPassengers}</p>
+              <p className="text-lg font-bold">{stats.domesticPassengers}</p>
             </div>
           </CardContent>
         </Card>
@@ -122,15 +139,15 @@ function PassengersPage() {
 
       {/* Nationality Chart */}
       {stats.nationalityBreakdown.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Globe className="h-5 w-5" />
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-muted/30 px-4 py-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <Globe className="h-4 w-4 text-primary" />
               Passengers by Nationality
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-72">
+          <CardContent className="p-4">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={stats.nationalityBreakdown.slice(0, 10)}
@@ -140,11 +157,12 @@ function PassengersPage() {
                     strokeDasharray="3 3"
                     className="stroke-border"
                   />
-                  <XAxis type="number" className="text-xs" />
+                  <XAxis type="number" className="text-xs" tick={{ fontSize: 11 }} />
                   <YAxis
                     type="category"
                     dataKey="nationality"
                     className="text-xs"
+                    tick={{ fontSize: 11 }}
                     width={120}
                   />
                   <Tooltip />
@@ -162,11 +180,15 @@ function PassengersPage() {
       )}
 
       {/* Nationality Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Nationality Breakdown</CardTitle>
+      <Card className="overflow-hidden">
+        <CardHeader className="bg-muted/30 px-4 py-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <Globe className="h-4 w-4 text-primary" />
+            Nationality Breakdown
+          </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4">
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -176,34 +198,47 @@ function PassengersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {stats.nationalityBreakdown.map((row) => (
-                <TableRow key={row.nationality}>
-                  <TableCell className="font-medium">
-                    {row.nationality}
-                  </TableCell>
-                  <TableCell>{row.count}</TableCell>
-                  <TableCell>
-                    {stats.totalPassengers > 0
-                      ? ((row.count / stats.totalPassengers) * 100).toFixed(1)
-                      : 0}
-                    %
+              {stats.nationalityBreakdown.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={3}
+                    className="text-center text-muted-foreground"
+                  >
+                    No passenger data yet
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                stats.nationalityBreakdown.map((row) => (
+                  <TableRow key={row.nationality}>
+                    <TableCell className="font-medium">
+                      {row.nationality}
+                    </TableCell>
+                    <TableCell>{row.count}</TableCell>
+                    <TableCell>
+                      {stats.totalPassengers > 0
+                        ? ((row.count / stats.totalPassengers) * 100).toFixed(1)
+                        : 0}
+                      %
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 
       {/* Route Breakdown */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="h-5 w-5" />
+      <Card className="overflow-hidden">
+        <CardHeader className="bg-muted/30 px-4 py-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <MapPin className="h-4 w-4 text-primary" />
             Passengers by Route
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4">
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -214,16 +249,28 @@ function PassengersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {stats.routeBreakdown.map((row) => (
-                <TableRow key={row.route}>
-                  <TableCell className="font-medium">{row.route}</TableCell>
-                  <TableCell>{row.total}</TableCell>
-                  <TableCell>{row.foreign}</TableCell>
-                  <TableCell>{row.total - row.foreign}</TableCell>
+              {stats.routeBreakdown.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={4}
+                    className="text-center text-muted-foreground"
+                  >
+                    No route data yet
+                  </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                stats.routeBreakdown.map((row) => (
+                  <TableRow key={row.route}>
+                    <TableCell className="font-medium">{row.route}</TableCell>
+                    <TableCell>{row.total}</TableCell>
+                    <TableCell>{row.foreign}</TableCell>
+                    <TableCell>{row.total - row.foreign}</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

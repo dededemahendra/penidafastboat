@@ -207,7 +207,7 @@ function OperatorDashboard() {
         </CardHeader>
         <CardContent className="p-4">
           {revenueData && revenueData.length > 0 ? (
-            <div className="h-52">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={revenueData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -261,7 +261,7 @@ function OperatorDashboard() {
           </CardHeader>
           <CardContent className="p-4">
             {bookingVolumeData.length > 0 ? (
-              <div className="h-48">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={bookingVolumeData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -311,7 +311,7 @@ function OperatorDashboard() {
           </CardHeader>
           <CardContent className="p-4">
             {routePieData.length > 0 ? (
-              <div className="h-48">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -361,7 +361,7 @@ function OperatorDashboard() {
         </CardHeader>
         <CardContent className="p-4">
           {routeBarData.length > 0 ? (
-            <div className="h-48">
+            <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={routeBarData} layout="vertical" margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -462,6 +462,7 @@ function OperatorDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4">
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -513,6 +514,7 @@ function OperatorDashboard() {
                 )}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
         </Card>
       </div>

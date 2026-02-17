@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Menu, Ship, LogOut, Ticket, LayoutDashboard } from 'lucide-react'
+import { Menu, LogOut, Ticket, LayoutDashboard } from 'lucide-react'
+import ThemeToggle from '@/components/ThemeToggle'
 import { useQuery } from 'convex/react'
 import { api } from '../../convex/_generated/api'
 import { authClient } from '@/lib/auth-client'
@@ -58,7 +59,8 @@ export default function Navbar() {
         </nav>
 
         {/* Desktop Auth */}
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           {isPending ? (
             <div className="h-9 w-20 animate-pulse rounded-md bg-muted" />
           ) : session?.user ? (
@@ -139,12 +141,18 @@ export default function Navbar() {
           </SheetTrigger>
           <SheetContent side="right" className="w-72">
             <SheetHeader>
-              <SheetTitle className="flex items-center gap-2">
-                <Ship className="h-5 w-5 text-primary" />
+              <SheetTitle className="flex items-center px-1 gap-2">
+                <svg width="20" height="20">
+                  <image
+                    href="/fastboatpenida-logo.svg"
+                    width="20"
+                    height="20"
+                  />
+                </svg>
                 Fastboat
               </SheetTitle>
             </SheetHeader>
-            <nav className="mt-6 flex flex-col gap-4">
+            <nav className="mt-6 px-5 flex flex-col gap-4">
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}
@@ -152,6 +160,10 @@ export default function Navbar() {
               >
                 Home
               </Link>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Theme</span>
+                <ThemeToggle />
+              </div>
               <div className="my-2 border-t border-border" />
               {isPending ? (
                 <div className="h-9 w-full animate-pulse rounded-md bg-muted" />
@@ -172,7 +184,7 @@ export default function Navbar() {
                   </div>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="lg"
                     onClick={() => {
                       void authClient.signOut()
                       setMobileOpen(false)

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Info,
   LogIn,
+  Repeat,
   Shield,
   UserCircle,
 } from 'lucide-react'
@@ -24,11 +25,15 @@ import TripSummary from '@/components/TripSummary'
 import { Form } from '@/components/ui/form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
 
 const searchParamsSchema = z.object({
   scheduleId: z.string(),
   date: z.string(),
   passengers: z.coerce.number(),
+  returnScheduleId: z.string().optional(),
+  returnDate: z.string().optional(),
 })
 
 export const Route = createFileRoute('/booking/new')({
@@ -37,16 +42,26 @@ export const Route = createFileRoute('/booking/new')({
 })
 
 function BookingNewPage() {
-  const { scheduleId, date, passengers } = Route.useSearch()
+  const { scheduleId, date, passengers, returnScheduleId, returnDate } = Route.useSearch()
   const navigate = useNavigate()
   const { data: session } = authClient.useSession()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const isRoundTrip = !!returnScheduleId && !!returnDate
+
   const schedule = useQuery(api.schedules.getById, {
     scheduleId: scheduleId as Id<'schedules'>,
   })
+  const returnSchedule = useQuery(
+    api.schedules.getById,
+    isRoundTrip
+      ? { scheduleId: returnScheduleId as Id<'schedules'> }
+      : 'skip',
+  )
+
   const createBooking = useMutation(api.bookings.create)
+  const createRoundTrip = useMutation(api.bookings.createRoundTrip)
 
   // Build default passenger array
   const defaultPassengers = Array.from({ length: passengers }, (_, i) => ({
@@ -69,7 +84,7 @@ function BookingNewPage() {
 
   // Watch passenger nationalities for live pricing
   const watchedPassengers = form.watch('passengers')
-  const pricing = schedule
+  const outboundPricing = schedule
     ? calculatePricing(
         schedule.basePrice,
         watchedPassengers.map((p) => ({
@@ -78,6 +93,17 @@ function BookingNewPage() {
       )
     : null
 
+  const returnPricing = returnSchedule
+    ? calculatePricing(
+        returnSchedule.basePrice,
+        watchedPassengers.map((p) => ({
+          nationality: p.nationality || INDONESIAN_NATIONALITY,
+        })),
+      )
+    : null
+
+  const combinedTotal = (outboundPricing?.totalPrice ?? 0) + (returnPricing?.totalPrice ?? 0)
+
   async function onSubmit(values: BookingFormValues) {
     setError(null)
     setSubmitting(true)
@@ -85,17 +111,33 @@ function BookingNewPage() {
     try {
       const userId = session?.user?.id ?? generateGuestId()
 
-      const result = await createBooking({
-        scheduleId: scheduleId as Id<'schedules'>,
-        departureDate: date,
-        passengers: values.passengers,
-        userId,
-      })
+      if (isRoundTrip) {
+        const result = await createRoundTrip({
+          outboundScheduleId: scheduleId as Id<'schedules'>,
+          returnScheduleId: returnScheduleId as Id<'schedules'>,
+          outboundDate: date,
+          returnDate: returnDate!,
+          passengers: values.passengers,
+          userId,
+        })
 
-      navigate({
-        to: '/booking/checkout/$id',
-        params: { id: result.bookingId },
-      })
+        navigate({
+          to: '/booking/checkout/$id',
+          params: { id: result.outboundBookingId },
+        })
+      } else {
+        const result = await createBooking({
+          scheduleId: scheduleId as Id<'schedules'>,
+          departureDate: date,
+          passengers: values.passengers,
+          userId,
+        })
+
+        navigate({
+          to: '/booking/checkout/$id',
+          params: { id: result.bookingId },
+        })
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to create booking')
     } finally {
@@ -103,15 +145,14 @@ function BookingNewPage() {
     }
   }
 
-  if (schedule === undefined) {
+  if (schedule === undefined || (isRoundTrip && returnSchedule === undefined)) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Skeleton header */}
         <div className="mb-6 space-y-2">
           <div className="h-5 w-32 animate-pulse rounded bg-muted" />
           <div className="h-8 w-64 animate-pulse rounded bg-muted" />
         </div>
-        <div className="grid gap-8 lg:grid-cols-3">
+        <div className="grid gap-6 lg:gap-8 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             <div className="h-64 animate-pulse rounded-lg bg-muted" />
           </div>
@@ -121,7 +162,7 @@ function BookingNewPage() {
     )
   }
 
-  if (schedule === null) {
+  if (schedule === null || (isRoundTrip && returnSchedule === null)) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-16 text-center">
         <h2 className="text-xl font-bold text-foreground">
@@ -155,6 +196,7 @@ function BookingNewPage() {
             destination: schedule.route?.destination ?? '',
             date,
             passengers,
+            ...(isRoundTrip ? { tripType: 'round-trip' as const, returnDate } : {}),
           }}
           className="hover:text-foreground transition-colors"
         >
@@ -166,22 +208,47 @@ function BookingNewPage() {
 
       {/* Page Header */}
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
-          Complete Your Booking
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
+            Complete Your Booking
+          </h1>
+          {isRoundTrip && (
+            <Badge variant="secondary" className="gap-1">
+              <Repeat className="h-3 w-3" />
+              Round-trip
+            </Badge>
+          )}
+        </div>
         <p className="mt-1 text-muted-foreground">
           Fill in passenger details for{' '}
           <span className="font-medium text-foreground">
-            {schedule.route?.origin} &rarr; {schedule.route?.destination}
+            {schedule.route?.origin} {isRoundTrip ? '↔' : '→'} {schedule.route?.destination}
           </span>{' '}
-          on{' '}
-          <span className="font-medium text-foreground">
-            {new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-            })}
-          </span>
+          {isRoundTrip ? (
+            <>
+              on{' '}
+              <span className="font-medium text-foreground">
+                {new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+                  weekday: 'short', month: 'short', day: 'numeric',
+                })}
+              </span>
+              {' → '}
+              <span className="font-medium text-foreground">
+                {new Date(returnDate! + 'T00:00:00').toLocaleDateString('en-US', {
+                  weekday: 'short', month: 'short', day: 'numeric',
+                })}
+              </span>
+            </>
+          ) : (
+            <>
+              on{' '}
+              <span className="font-medium text-foreground">
+                {new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
+                  weekday: 'short', month: 'short', day: 'numeric',
+                })}
+              </span>
+            </>
+          )}
         </p>
       </div>
 
@@ -209,7 +276,7 @@ function BookingNewPage() {
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="grid gap-6 lg:gap-8 lg:grid-cols-3">
         {/* Left: Passenger Forms */}
         <div className="lg:col-span-2">
           <Form {...form}>
@@ -277,7 +344,7 @@ function BookingNewPage() {
         </div>
 
         {/* Right: Trip Summary */}
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <TripSummary
             route={schedule.route}
             tenant={schedule.tenant}
@@ -286,10 +353,48 @@ function BookingNewPage() {
             arrivalTime={schedule.arrivalTime}
             date={date}
             passengerCount={passengers}
-            basePrice={pricing?.basePriceTotal ?? 0}
-            retributionFee={pricing?.retributionFee ?? 0}
-            totalPrice={pricing?.totalPrice ?? 0}
+            basePrice={outboundPricing?.basePriceTotal ?? 0}
+            retributionFee={outboundPricing?.retributionFee ?? 0}
+            totalPrice={outboundPricing?.totalPrice ?? 0}
+            label={isRoundTrip ? 'Outbound' : undefined}
           />
+
+          {isRoundTrip && returnSchedule && returnPricing && (
+            <>
+              <TripSummary
+                route={returnSchedule.route}
+                tenant={returnSchedule.tenant}
+                vessel={returnSchedule.vessel}
+                departureTime={returnSchedule.departureTime}
+                arrivalTime={returnSchedule.arrivalTime}
+                date={returnDate!}
+                passengerCount={passengers}
+                basePrice={returnPricing.basePriceTotal}
+                retributionFee={returnPricing.retributionFee}
+                totalPrice={returnPricing.totalPrice}
+                label="Return"
+              />
+
+              {/* Combined Total */}
+              <Card className="overflow-hidden border-primary/30">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Repeat className="h-4 w-4 text-primary" />
+                      <span className="font-semibold text-foreground">Round-trip Total</span>
+                    </div>
+                    <span className="text-xl font-bold text-primary">
+                      {new Intl.NumberFormat('id-ID', {
+                        style: 'currency',
+                        currency: 'IDR',
+                        minimumFractionDigits: 0,
+                      }).format(combinedTotal)}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </div>
       </div>
     </div>

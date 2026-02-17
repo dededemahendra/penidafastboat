@@ -110,6 +110,14 @@ export default defineSchema({
     isCheckedIn: v.boolean(),
     checkedInAt: v.optional(v.number()),
     qrCode: v.string(),
+    tripType: v.optional(
+      v.union(
+        v.literal('one-way'),
+        v.literal('outbound'),
+        v.literal('return'),
+      ),
+    ),
+    linkedBookingId: v.optional(v.id('bookings')),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -117,7 +125,8 @@ export default defineSchema({
     .index('by_reference', ['bookingReference'])
     .index('by_user', ['userId'])
     .index('by_schedule_date', ['scheduleId', 'departureDate'])
-    .index('by_payment_status', ['paymentStatus']),
+    .index('by_payment_status', ['paymentStatus'])
+    .index('by_midtrans_order', ['midtransOrderId']),
 
   // Retributions (Government Tracking)
   retributions: defineTable({

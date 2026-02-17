@@ -1,4 +1,4 @@
-import { query, mutation, internalMutation } from './_generated/server'
+import { query, mutation, internalMutation, internalQuery } from './_generated/server'
 import { v } from 'convex/values'
 import {
   RETRIBUTION_FEE_PER_FOREIGN_PASSENGER,
@@ -115,35 +115,203 @@ export const create = mutation({
   },
 })
 
+const passengerValidator = v.object({
+  name: v.string(),
+  nationality: v.string(),
+  idNumber: v.string(),
+  email: v.string(),
+  phone: v.string(),
+})
+
+async function createSingleBooking(
+  ctx: any,
+  args: {
+    scheduleId: any
+    departureDate: string
+    passengers: Array<{
+      name: string
+      nationality: string
+      idNumber: string
+      email: string
+      phone: string
+    }>
+    userId: string
+    tripType: 'one-way' | 'outbound' | 'return'
+    linkedBookingId?: any
+  },
+) {
+  const schedule = await ctx.db.get(args.scheduleId)
+  if (!schedule) throw new Error('Schedule not found')
+
+  const route = await ctx.db.get(schedule.routeId)
+  if (!route) throw new Error('Route not found')
+
+  // Validate seat availability
+  const existingBookings = await ctx.db
+    .query('bookings')
+    .withIndex('by_schedule_date', (q: any) =>
+      q.eq('scheduleId', args.scheduleId).eq('departureDate', args.departureDate),
+    )
+    .collect()
+
+  const bookedSeats = existingBookings
+    .filter(
+      (b: any) => b.bookingStatus === 'confirmed' && b.paymentStatus !== 'failed',
+    )
+    .reduce((sum: number, b: any) => sum + b.passengers.length, 0)
+
+  const availableSeats = schedule.totalSeats - bookedSeats
+  if (availableSeats < args.passengers.length) {
+    throw new Error(
+      `Only ${availableSeats} seats available on ${route.origin} → ${route.destination}, but ${args.passengers.length} requested`,
+    )
+  }
+
+  // Calculate pricing
+  const foreignPassengers = args.passengers.filter(
+    (p) => p.nationality !== INDONESIAN_NATIONALITY,
+  ).length
+  const basePrice = schedule.basePrice * args.passengers.length
+  const retributionFee =
+    RETRIBUTION_FEE_PER_FOREIGN_PASSENGER * foreignPassengers
+  const totalPrice = basePrice + retributionFee
+
+  // Generate unique booking reference
+  let bookingReference = generateReference(args.departureDate)
+  let existing = await ctx.db
+    .query('bookings')
+    .withIndex('by_reference', (q: any) => q.eq('bookingReference', bookingReference))
+    .first()
+  while (existing) {
+    bookingReference = generateReference(args.departureDate)
+    existing = await ctx.db
+      .query('bookings')
+      .withIndex('by_reference', (q: any) =>
+        q.eq('bookingReference', bookingReference),
+      )
+      .first()
+  }
+
+  // Generate QR code data
+  const qrCode = JSON.stringify({
+    ref: bookingReference,
+    date: args.departureDate,
+    pax: args.passengers.length,
+    route: `${route.origin} → ${route.destination}`,
+  })
+
+  const now = Date.now()
+  const bookingId = await ctx.db.insert('bookings', {
+    tenantId: schedule.tenantId,
+    scheduleId: args.scheduleId,
+    userId: args.userId,
+    bookingReference,
+    departureDate: args.departureDate,
+    passengers: args.passengers,
+    basePrice,
+    retributionFee,
+    totalPrice,
+    paymentStatus: 'pending' as const,
+    bookingStatus: 'confirmed' as const,
+    isCheckedIn: false,
+    qrCode,
+    tripType: args.tripType,
+    linkedBookingId: args.linkedBookingId,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  return { bookingId, bookingReference, totalPrice }
+}
+
+export const createRoundTrip = mutation({
+  args: {
+    outboundScheduleId: v.id('schedules'),
+    returnScheduleId: v.id('schedules'),
+    outboundDate: v.string(),
+    returnDate: v.string(),
+    passengers: v.array(passengerValidator),
+    userId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    // Create outbound booking
+    const outbound = await createSingleBooking(ctx, {
+      scheduleId: args.outboundScheduleId,
+      departureDate: args.outboundDate,
+      passengers: args.passengers,
+      userId: args.userId,
+      tripType: 'outbound',
+    })
+
+    // Create return booking linked to outbound
+    const returnBooking = await createSingleBooking(ctx, {
+      scheduleId: args.returnScheduleId,
+      departureDate: args.returnDate,
+      passengers: args.passengers,
+      userId: args.userId,
+      tripType: 'return',
+      linkedBookingId: outbound.bookingId,
+    })
+
+    // Link outbound to return
+    await ctx.db.patch(outbound.bookingId, {
+      linkedBookingId: returnBooking.bookingId,
+    })
+
+    return {
+      outboundBookingId: outbound.bookingId,
+      returnBookingId: returnBooking.bookingId,
+      outboundReference: outbound.bookingReference,
+      returnReference: returnBooking.bookingReference,
+      totalPrice: outbound.totalPrice + returnBooking.totalPrice,
+    }
+  },
+})
+
+async function enrichBooking(ctx: any, booking: any) {
+  const schedule = await ctx.db.get(booking.scheduleId)
+  const route = schedule ? await ctx.db.get(schedule.routeId) : null
+  const tenant = await ctx.db.get(booking.tenantId)
+  const vessel = schedule ? await ctx.db.get(schedule.vesselId) : null
+
+  return {
+    ...booking,
+    schedule: schedule
+      ? {
+          departureTime: schedule.departureTime,
+          arrivalTime: schedule.arrivalTime,
+        }
+      : null,
+    route: route
+      ? {
+          origin: route.origin,
+          destination: route.destination,
+          durationMinutes: route.durationMinutes,
+        }
+      : null,
+    tenant: tenant ? { companyName: tenant.companyName } : null,
+    vessel: vessel ? { name: vessel.name } : null,
+  }
+}
+
 export const getById = query({
   args: { bookingId: v.id('bookings') },
   handler: async (ctx, args) => {
     const booking = await ctx.db.get(args.bookingId)
     if (!booking) return null
 
-    const schedule = await ctx.db.get(booking.scheduleId)
-    const route = schedule ? await ctx.db.get(schedule.routeId) : null
-    const tenant = await ctx.db.get(booking.tenantId)
-    const vessel = schedule ? await ctx.db.get(schedule.vesselId) : null
+    const enriched = await enrichBooking(ctx, booking)
 
-    return {
-      ...booking,
-      schedule: schedule
-        ? {
-            departureTime: schedule.departureTime,
-            arrivalTime: schedule.arrivalTime,
-          }
-        : null,
-      route: route
-        ? {
-            origin: route.origin,
-            destination: route.destination,
-            durationMinutes: route.durationMinutes,
-          }
-        : null,
-      tenant: tenant ? { companyName: tenant.companyName } : null,
-      vessel: vessel ? { name: vessel.name } : null,
+    // Load linked booking if present
+    let linkedBooking = null
+    if (booking.linkedBookingId) {
+      const linked = await ctx.db.get(booking.linkedBookingId)
+      if (linked) {
+        linkedBooking = await enrichBooking(ctx, linked)
+      }
     }
+
+    return { ...enriched, linkedBooking }
   },
 })
 
@@ -158,29 +326,18 @@ export const getByReference = query({
       .first()
     if (!booking) return null
 
-    const schedule = await ctx.db.get(booking.scheduleId)
-    const route = schedule ? await ctx.db.get(schedule.routeId) : null
-    const tenant = await ctx.db.get(booking.tenantId)
-    const vessel = schedule ? await ctx.db.get(schedule.vesselId) : null
+    const enriched = await enrichBooking(ctx, booking)
 
-    return {
-      ...booking,
-      schedule: schedule
-        ? {
-            departureTime: schedule.departureTime,
-            arrivalTime: schedule.arrivalTime,
-          }
-        : null,
-      route: route
-        ? {
-            origin: route.origin,
-            destination: route.destination,
-            durationMinutes: route.durationMinutes,
-          }
-        : null,
-      tenant: tenant ? { companyName: tenant.companyName } : null,
-      vessel: vessel ? { name: vessel.name } : null,
+    // Load linked booking if present
+    let linkedBooking = null
+    if (booking.linkedBookingId) {
+      const linked = await ctx.db.get(booking.linkedBookingId)
+      if (linked) {
+        linkedBooking = await enrichBooking(ctx, linked)
+      }
     }
+
+    return { ...enriched, linkedBooking }
   },
 })
 
@@ -337,6 +494,39 @@ export const checkIn = mutation({
   },
 })
 
+export const cancelBooking = mutation({
+  args: { bookingId: v.id('bookings') },
+  handler: async (ctx, args) => {
+    const booking = await ctx.db.get(args.bookingId)
+    if (!booking) throw new Error('Booking not found')
+    if (booking.bookingStatus === 'cancelled') {
+      throw new Error('Booking is already cancelled')
+    }
+    if (booking.isCheckedIn) {
+      throw new Error('Cannot cancel — passenger already checked in')
+    }
+
+    const wasPaid = booking.paymentStatus === 'paid'
+
+    await ctx.db.patch(args.bookingId, {
+      bookingStatus: 'cancelled',
+      paymentStatus: wasPaid ? 'refunded' : 'failed',
+      updatedAt: Date.now(),
+    })
+
+    // Delete retribution record if payment was refunded
+    if (wasPaid) {
+      const retribution = await ctx.db
+        .query('retributions')
+        .withIndex('by_booking', (q) => q.eq('bookingId', args.bookingId))
+        .first()
+      if (retribution) {
+        await ctx.db.delete(retribution._id)
+      }
+    }
+  },
+})
+
 export const updatePaymentStatus = internalMutation({
   args: {
     bookingId: v.id('bookings'),
@@ -384,5 +574,18 @@ export const updatePaymentStatus = internalMutation({
         status: 'collected',
       })
     }
+  },
+})
+
+// Look up bookings by Midtrans order ID (used by webhook)
+export const getByMidtransOrderId = internalQuery({
+  args: { midtransOrderId: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query('bookings')
+      .withIndex('by_midtrans_order', (q) =>
+        q.eq('midtransOrderId', args.midtransOrderId),
+      )
+      .collect()
   },
 })

@@ -12,7 +12,17 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
-import { Receipt, Clock, Users, Building2 } from 'lucide-react'
+import {
+  Receipt,
+  Clock,
+  Users,
+  Building2,
+  TrendingUp,
+  Globe,
+  BarChart3,
+  MapPin,
+  PieChart as PieChartIcon,
+} from 'lucide-react'
 import {
   AreaChart,
   Area,
@@ -52,8 +62,21 @@ function GovernmentDashboard() {
 
   if (!stats) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <div className="h-7 w-40 animate-pulse rounded bg-muted" />
+          <div className="h-5 w-64 animate-pulse rounded bg-muted" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-20 animate-pulse rounded-lg bg-muted" />
+          ))}
+        </div>
+        <div className="h-72 animate-pulse rounded-lg bg-muted" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="h-72 animate-pulse rounded-lg bg-muted" />
+          <div className="h-72 animate-pulse rounded-lg bg-muted" />
+        </div>
       </div>
     )
   }
@@ -81,7 +104,6 @@ function GovernmentDashboard() {
     },
   ]
 
-  // Prepare pie chart data for nationality
   const nationalityPieData = passengerStats
     ? passengerStats.nationalityBreakdown.slice(0, 8).map((n) => ({
         name: n.nationality,
@@ -89,19 +111,18 @@ function GovernmentDashboard() {
       }))
     : []
 
-  // Operator revenue comparison bar chart
   const operatorBarData = operatorData
     ? operatorData.map((op) => ({
-        name: op.companyName.length > 15
-          ? op.companyName.slice(0, 15) + '...'
-          : op.companyName,
+        name:
+          op.companyName.length > 15
+            ? op.companyName.slice(0, 15) + '...'
+            : op.companyName,
         revenue: op.totalRevenue,
         retribution: op.retributionCollected,
         unsettled: op.unsettled,
       }))
     : []
 
-  // Domestic vs Foreign donut data
   const domesticForeignData = passengerStats
     ? [
         { name: 'Domestic', value: passengerStats.domesticPassengers },
@@ -109,7 +130,6 @@ function GovernmentDashboard() {
       ]
     : []
 
-  // Route traffic bar data
   const routeBarData = passengerStats
     ? passengerStats.routeBreakdown.slice(0, 6).map((r) => ({
         route: r.route.length > 20 ? r.route.slice(0, 20) + '...' : r.route,
@@ -119,22 +139,27 @@ function GovernmentDashboard() {
     : []
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">
-        Government Dashboard
-      </h1>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold text-foreground">
+          Government Dashboard
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Retribution collection overview and analytics
+        </p>
+      </div>
 
       {/* Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat) => (
           <Card key={stat.title}>
-            <CardContent className="flex items-center gap-4 p-5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                <stat.icon className="h-5 w-5 text-primary" />
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                <stat.icon className="h-4 w-4 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">{stat.title}</p>
-                <p className="text-xl font-bold text-foreground">
+                <p className="text-xs text-muted-foreground">{stat.title}</p>
+                <p className="text-lg font-bold text-foreground">
                   {stat.value}
                 </p>
               </div>
@@ -145,18 +170,25 @@ function GovernmentDashboard() {
 
       {/* Retribution Collection Chart */}
       {chartData && chartData.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Retribution Collection (Last 30 Days)</CardTitle>
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-muted/30 px-4 py-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              Retribution Collection (Last 30 Days)
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-72">
+          <CardContent className="p-4">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    className="stroke-border"
+                  />
                   <XAxis
                     dataKey="date"
                     className="text-xs"
+                    tick={{ fontSize: 11 }}
                     tickFormatter={(v) => {
                       const d = new Date(v + 'T00:00:00')
                       return `${d.getDate()}/${d.getMonth() + 1}`
@@ -164,19 +196,22 @@ function GovernmentDashboard() {
                   />
                   <YAxis
                     className="text-xs"
+                    tick={{ fontSize: 11 }}
+                    width={45}
                     tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`}
                   />
                   <Tooltip
                     formatter={(value) => [formatCurrency(value as number)]}
                     labelFormatter={(label) => `Date: ${label}`}
                   />
-                  <Legend />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Area
                     type="monotone"
                     dataKey="collected"
                     stackId="1"
                     stroke="oklch(0.65 0.18 45)"
                     fill="oklch(0.65 0.18 45 / 0.3)"
+                    strokeWidth={2}
                     name="Collected"
                   />
                   <Area
@@ -185,6 +220,7 @@ function GovernmentDashboard() {
                     stackId="1"
                     stroke="oklch(0.6 0.2 160)"
                     fill="oklch(0.6 0.2 160 / 0.3)"
+                    strokeWidth={2}
                     name="Settled"
                   />
                 </AreaChart>
@@ -195,29 +231,33 @@ function GovernmentDashboard() {
       )}
 
       {/* Two charts side by side */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* Nationality Pie Chart */}
         {nationalityPieData.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Passengers by Nationality</CardTitle>
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-muted/30 px-4 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <Globe className="h-4 w-4 text-primary" />
+                Passengers by Nationality
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="h-72">
+            <CardContent className="p-4">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={nationalityPieData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
-                      outerRadius={100}
+                      innerRadius={50}
+                      outerRadius={85}
                       paddingAngle={2}
                       dataKey="value"
                       label={(props: any) =>
                         `${props.name} ${(props.percent * 100).toFixed(0)}%`
                       }
                       labelLine={false}
+                      style={{ fontSize: 10 }}
                     >
                       {nationalityPieData.map((_, index) => (
                         <Cell
@@ -238,20 +278,23 @@ function GovernmentDashboard() {
 
         {/* Domestic vs Foreign Donut */}
         {domesticForeignData.some((d) => d.value > 0) && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Domestic vs Foreign</CardTitle>
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-muted/30 px-4 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <PieChartIcon className="h-4 w-4 text-primary" />
+                Domestic vs Foreign
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="h-72">
+            <CardContent className="p-4">
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={domesticForeignData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={70}
-                      outerRadius={100}
+                      innerRadius={55}
+                      outerRadius={85}
                       paddingAngle={4}
                       dataKey="value"
                     >
@@ -261,18 +304,22 @@ function GovernmentDashboard() {
                     <Tooltip
                       formatter={(value) => [`${value} passengers`]}
                     />
-                    <Legend />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-2 flex justify-center gap-8 text-sm">
+              <div className="mt-1 flex justify-center gap-8 text-sm">
                 <div className="text-center">
-                  <p className="text-2xl font-bold">{passengerStats?.domesticPassengers || 0}</p>
-                  <p className="text-muted-foreground">Domestic</p>
+                  <p className="text-xl font-bold">
+                    {passengerStats?.domesticPassengers || 0}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Domestic</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-2xl font-bold">{passengerStats?.foreignPassengers || 0}</p>
-                  <p className="text-muted-foreground">Foreign</p>
+                  <p className="text-xl font-bold">
+                    {passengerStats?.foreignPassengers || 0}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Foreign</p>
                 </div>
               </div>
             </CardContent>
@@ -282,34 +329,42 @@ function GovernmentDashboard() {
 
       {/* Operator Revenue Comparison */}
       {operatorBarData.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue by Operator</CardTitle>
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-muted/30 px-4 py-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <BarChart3 className="h-4 w-4 text-primary" />
+              Revenue by Operator
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-72">
+          <CardContent className="p-4">
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={operatorBarData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="name" className="text-xs" />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    className="stroke-border"
+                  />
+                  <XAxis dataKey="name" className="text-xs" tick={{ fontSize: 11 }} />
                   <YAxis
                     className="text-xs"
+                    tick={{ fontSize: 11 }}
+                    width={45}
                     tickFormatter={(v) => `${(v / 1000000).toFixed(1)}M`}
                   />
                   <Tooltip
                     formatter={(value) => [formatCurrency(value as number)]}
                   />
-                  <Legend />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar
                     dataKey="revenue"
                     fill="oklch(0.6 0.2 260)"
-                    radius={[4, 4, 0, 0]}
+                    radius={[3, 3, 0, 0]}
                     name="Revenue"
                   />
                   <Bar
                     dataKey="retribution"
                     fill="oklch(0.65 0.18 45)"
-                    radius={[4, 4, 0, 0]}
+                    radius={[3, 3, 0, 0]}
                     name="Retribution"
                   />
                 </BarChart>
@@ -321,34 +376,41 @@ function GovernmentDashboard() {
 
       {/* Route Traffic */}
       {routeBarData.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Passenger Traffic by Route</CardTitle>
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-muted/30 px-4 py-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <MapPin className="h-4 w-4 text-primary" />
+              Passenger Traffic by Route
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-72">
+          <CardContent className="p-4">
+            <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={routeBarData} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis type="number" className="text-xs" />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    className="stroke-border"
+                  />
+                  <XAxis type="number" className="text-xs" tick={{ fontSize: 11 }} />
                   <YAxis
                     type="category"
                     dataKey="route"
                     className="text-xs"
-                    width={150}
+                    tick={{ fontSize: 11 }}
+                    width={130}
                   />
                   <Tooltip />
-                  <Legend />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar
                     dataKey="total"
                     fill="oklch(0.6 0.2 260)"
-                    radius={[0, 4, 4, 0]}
+                    radius={[0, 3, 3, 0]}
                     name="Total Passengers"
                   />
                   <Bar
                     dataKey="foreign"
                     fill="oklch(0.65 0.18 45)"
-                    radius={[0, 4, 4, 0]}
+                    radius={[0, 3, 3, 0]}
                     name="Foreign Passengers"
                   />
                 </BarChart>
@@ -359,11 +421,15 @@ function GovernmentDashboard() {
       )}
 
       {/* Recent Retributions */}
-      <Card id="government-notifications">
-        <CardHeader>
-          <CardTitle>Recent Retributions</CardTitle>
+      <Card className="overflow-hidden" id="government-notifications">
+        <CardHeader className="bg-muted/30 px-4 py-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <Receipt className="h-4 w-4 text-primary" />
+            Recent Retributions
+          </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4">
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -415,6 +481,7 @@ function GovernmentDashboard() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

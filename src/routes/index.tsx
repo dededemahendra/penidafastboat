@@ -141,12 +141,12 @@ function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-primary/8 via-primary/3 to-background px-4 pb-28 pt-16 sm:px-6 sm:pt-20 lg:px-8 lg:pt-28">
+      <section className="relative overflow-hidden bg-gradient-to-br from-primary/8 via-primary/3 to-background px-4 pb-20 pt-12 sm:px-6 sm:pb-28 sm:pt-20 lg:px-8 lg:pt-28">
         {/* Decorative background elements */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-primary/[0.07] blur-3xl" />
-          <div className="absolute -bottom-40 -left-40 h-[500px] w-[500px] rounded-full bg-primary/[0.05] blur-3xl" />
-          <div className="absolute left-1/2 top-1/3 h-64 w-64 -translate-x-1/2 rounded-full bg-primary/[0.03] blur-3xl" />
+          <div className="hidden sm:block absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-primary/[0.07] blur-3xl" />
+          <div className="hidden sm:block absolute -bottom-40 -left-40 h-[500px] w-[500px] rounded-full bg-primary/[0.05] blur-3xl" />
+          <div className="hidden sm:block absolute left-1/2 top-1/3 h-64 w-64 -translate-x-1/2 rounded-full bg-primary/[0.03] blur-3xl" />
         </div>
 
         <div className="relative mx-auto max-w-5xl text-center">
@@ -158,7 +158,7 @@ function HomePage() {
           </div>
 
           {/* Headline */}
-          <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
             Island Hopping in Bali,{' '}
             <span className="bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
               Made Simple
@@ -170,7 +170,7 @@ function HomePage() {
           </p>
 
           {/* Search Widget */}
-          <div className="mx-auto mt-10 max-w-4xl rounded-2xl border border-border/60 bg-card/95 p-6 shadow-xl backdrop-blur-sm">
+          <div className="mx-auto mt-8 max-w-4xl rounded-2xl border border-border/60 bg-card/95 p-4 shadow-xl backdrop-blur-sm sm:mt-10 sm:p-6">
             <SearchWidget />
           </div>
 
@@ -201,7 +201,7 @@ function HomePage() {
             <div className="text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <Ship className="h-5 w-5 text-primary" />
-                <span className="text-3xl font-bold text-foreground">
+                <span className="text-2xl font-bold text-foreground sm:text-3xl">
                   {homeStats?.routeCount ?? '—'}
                 </span>
               </div>
@@ -210,7 +210,7 @@ function HomePage() {
             <div className="text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <Anchor className="h-5 w-5 text-primary" />
-                <span className="text-3xl font-bold text-foreground">
+                <span className="text-2xl font-bold text-foreground sm:text-3xl">
                   {homeStats?.operatorCount ?? '—'}
                 </span>
               </div>
@@ -219,7 +219,7 @@ function HomePage() {
             <div className="text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <Users className="h-5 w-5 text-primary" />
-                <span className="text-3xl font-bold text-foreground">
+                <span className="text-2xl font-bold text-foreground sm:text-3xl">
                   {homeStats
                     ? homeStats.totalPassengers > 1000
                       ? `${(homeStats.totalPassengers / 1000).toFixed(1)}K`
@@ -234,7 +234,7 @@ function HomePage() {
             <div className="text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <Clock className="h-5 w-5 text-primary" />
-                <span className="text-3xl font-bold text-foreground">
+                <span className="text-2xl font-bold text-foreground sm:text-3xl">
                   &lt;3m
                 </span>
               </div>

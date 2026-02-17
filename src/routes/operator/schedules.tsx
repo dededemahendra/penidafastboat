@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -42,10 +43,16 @@ import {
   Pencil,
   Loader2,
   Trash2,
+  LayoutGrid,
+  List,
+  Users,
+  ArrowRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+// Calendar order: Mon(1) → Sun(0)
+const CALENDAR_DAYS = [1, 2, 3, 4, 5, 6, 0]
 
 export const Route = createFileRoute('/operator/schedules')({
   component: SchedulesPage,
@@ -188,6 +195,14 @@ function SchedulesPage() {
         <div className="h-96 animate-pulse rounded-lg bg-muted" />
       </div>
     )
+  }
+
+  // Group schedules by day for calendar view
+  function getSchedulesForDay(dayIndex: number) {
+    if (!schedules) return []
+    return schedules
+      .filter((s) => s.daysOfWeek.includes(dayIndex))
+      .sort((a, b) => a.departureTime.localeCompare(b.departureTime))
   }
 
   return (
@@ -368,102 +383,222 @@ function SchedulesPage() {
         </Dialog>
       </div>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="bg-muted/30 pb-4">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Calendar className="h-5 w-5 text-primary" />
-            Schedules ({schedules?.length || 0})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Route</TableHead>
-                <TableHead>Vessel</TableHead>
-                <TableHead>Departure</TableHead>
-                <TableHead>Arrival</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>Seats</TableHead>
-                <TableHead>Days</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {!schedules || schedules.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={9}
-                    className="py-12 text-center text-muted-foreground"
-                  >
-                    <div className="flex flex-col items-center gap-2">
-                      <Calendar className="h-8 w-8" />
-                      <p>No schedules found</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                schedules.map((schedule) => (
-                  <TableRow key={schedule._id}>
-                    <TableCell className="font-medium">
-                      {schedule.route
-                        ? `${schedule.route.origin} → ${schedule.route.destination}`
-                        : '—'}
-                    </TableCell>
-                    <TableCell>{schedule.vessel?.name || '—'}</TableCell>
-                    <TableCell>{schedule.departureTime}</TableCell>
-                    <TableCell>{schedule.arrivalTime}</TableCell>
-                    <TableCell>{formatCurrency(schedule.basePrice)}</TableCell>
-                    <TableCell>{schedule.totalSeats}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {schedule.daysOfWeek.map((d) => (
-                          <span
-                            key={d}
-                            className="inline-flex rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
-                          >
-                            {DAY_NAMES[d]}
+      <Tabs defaultValue="calendar">
+        <TabsList>
+          <TabsTrigger value="calendar" className="gap-1.5">
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Calendar
+          </TabsTrigger>
+          <TabsTrigger value="table" className="gap-1.5">
+            <List className="h-3.5 w-3.5" />
+            Table
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Weekly Calendar View */}
+        <TabsContent value="calendar" className="mt-4">
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-muted/30 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Calendar className="h-4 w-4" />
+                Weekly Overview
+                <span className="text-xs">({schedules?.length || 0} schedules)</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <div className="grid min-w-[700px] grid-cols-7 divide-x divide-border">
+                  {CALENDAR_DAYS.map((dayIndex) => {
+                    const daySchedules = getSchedulesForDay(dayIndex)
+                    const isWeekend = dayIndex === 0 || dayIndex === 6
+
+                    return (
+                      <div key={dayIndex} className="flex flex-col">
+                        {/* Day header */}
+                        <div className={`flex items-center justify-between border-b px-2.5 py-2 ${isWeekend ? 'bg-muted/50' : 'bg-muted/20'}`}>
+                          <span className={`text-xs font-semibold ${isWeekend ? 'text-muted-foreground' : 'text-foreground'}`}>
+                            {DAY_NAMES[dayIndex]}
                           </span>
-                        ))}
+                          {daySchedules.length > 0 && (
+                            <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary/10 px-1 text-[10px] font-bold text-primary">
+                              {daySchedules.length}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Schedule cards */}
+                        <div className={`flex min-h-[120px] flex-col gap-1.5 p-1.5 ${isWeekend ? 'bg-muted/20' : ''}`}>
+                          {daySchedules.length === 0 ? (
+                            <div className="flex flex-1 items-center justify-center">
+                              <span className="text-[10px] text-muted-foreground/50">
+                                No trips
+                              </span>
+                            </div>
+                          ) : (
+                            daySchedules.map((schedule) => (
+                              <button
+                                key={schedule._id}
+                                type="button"
+                                onClick={() => openEdit(schedule)}
+                                className={`group w-full rounded-md border p-2 text-left transition-all hover:shadow-sm ${
+                                  schedule.isActive
+                                    ? 'border-border bg-background hover:border-primary/40'
+                                    : 'border-dashed border-muted-foreground/20 bg-muted/30 opacity-60'
+                                }`}
+                              >
+                                {/* Time */}
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs font-bold text-foreground">
+                                    {schedule.departureTime}
+                                  </span>
+                                  <ArrowRight className="h-2.5 w-2.5 text-muted-foreground" />
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {schedule.arrivalTime}
+                                  </span>
+                                </div>
+
+                                {/* Route */}
+                                <p className="mt-0.5 truncate text-[11px] font-medium text-foreground">
+                                  {schedule.route
+                                    ? `${schedule.route.origin} → ${schedule.route.destination}`
+                                    : '—'}
+                                </p>
+
+                                {/* Vessel & seats */}
+                                <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                                  <Ship className="h-2.5 w-2.5" />
+                                  <span className="truncate">
+                                    {schedule.vessel?.name || '—'}
+                                  </span>
+                                  <span className="shrink-0">&middot;</span>
+                                  <Users className="h-2.5 w-2.5 shrink-0" />
+                                  <span className="shrink-0">{schedule.totalSeats}</span>
+                                </div>
+
+                                {/* Price */}
+                                <p className="mt-0.5 text-[10px] font-semibold text-primary">
+                                  {formatCurrency(schedule.basePrice)}
+                                </p>
+
+                                {/* Status indicator */}
+                                {!schedule.isActive && (
+                                  <span className="mt-1 inline-block rounded bg-muted px-1 text-[9px] font-medium text-muted-foreground">
+                                    Inactive
+                                  </span>
+                                )}
+                              </button>
+                            ))
+                          )}
+                        </div>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={schedule.isActive ? 'default' : 'secondary'}
-                        className="cursor-pointer text-xs"
-                        onClick={() => handleToggle(schedule._id, schedule.isActive)}
-                      >
-                        {schedule.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => openEdit(schedule)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                          onClick={() => handleDelete(schedule._id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    )
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Table View */}
+        <TabsContent value="table" className="mt-4">
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-muted/30 pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Calendar className="h-5 w-5 text-primary" />
+                Schedules ({schedules?.length || 0})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Route</TableHead>
+                    <TableHead>Vessel</TableHead>
+                    <TableHead>Departure</TableHead>
+                    <TableHead>Arrival</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Seats</TableHead>
+                    <TableHead>Days</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {!schedules || schedules.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={9}
+                        className="py-12 text-center text-muted-foreground"
+                      >
+                        <div className="flex flex-col items-center gap-2">
+                          <Calendar className="h-8 w-8" />
+                          <p>No schedules found</p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    schedules.map((schedule) => (
+                      <TableRow key={schedule._id}>
+                        <TableCell className="font-medium">
+                          {schedule.route
+                            ? `${schedule.route.origin} → ${schedule.route.destination}`
+                            : '—'}
+                        </TableCell>
+                        <TableCell>{schedule.vessel?.name || '—'}</TableCell>
+                        <TableCell>{schedule.departureTime}</TableCell>
+                        <TableCell>{schedule.arrivalTime}</TableCell>
+                        <TableCell>{formatCurrency(schedule.basePrice)}</TableCell>
+                        <TableCell>{schedule.totalSeats}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {schedule.daysOfWeek.map((d) => (
+                              <span
+                                key={d}
+                                className="inline-flex rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+                              >
+                                {DAY_NAMES[d]}
+                              </span>
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={schedule.isActive ? 'default' : 'secondary'}
+                            className="cursor-pointer text-xs"
+                            onClick={() => handleToggle(schedule._id, schedule.isActive)}
+                          >
+                            {schedule.isActive ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => openEdit(schedule)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              onClick={() => handleDelete(schedule._id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

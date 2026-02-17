@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Clock, Users, Ship, ArrowRight, Zap, Tag } from 'lucide-react'
+import { Clock, Users, Ship, ArrowRight, Zap, Tag, Check } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -25,6 +25,9 @@ interface ScheduleCardProps {
   passengers: number
   isCheapest?: boolean
   isEarliest?: boolean
+  selectable?: boolean
+  selected?: boolean
+  onSelect?: () => void
 }
 
 export default function ScheduleCard({
@@ -33,6 +36,9 @@ export default function ScheduleCard({
   passengers,
   isCheapest,
   isEarliest,
+  selectable,
+  selected,
+  onSelect,
 }: ScheduleCardProps) {
   const seatsLow = schedule.availableSeats <= 5
   const totalPrice = schedule.basePrice * passengers
@@ -41,11 +47,24 @@ export default function ScheduleCard({
   )
 
   return (
-    <Card className="group transition-all hover:shadow-md hover:border-primary/30">
+    <Card
+      className={`group transition-all ${
+        selectable
+          ? `cursor-pointer ${selected ? 'border-primary ring-2 ring-primary/20 shadow-md' : 'hover:border-primary/30 hover:shadow-md'}`
+          : 'hover:shadow-md hover:border-primary/30'
+      }`}
+      onClick={selectable ? onSelect : undefined}
+    >
       <CardContent className="p-5">
         {/* Badges row */}
-        {(isCheapest || isEarliest) && (
+        {(isCheapest || isEarliest || selected) && (
           <div className="mb-3 flex flex-wrap gap-1.5">
+            {selected && (
+              <Badge className="gap-1 text-xs font-medium">
+                <Check className="h-3 w-3" />
+                Selected
+              </Badge>
+            )}
             {isCheapest && (
               <Badge variant="secondary" className="gap-1 text-xs font-medium text-primary">
                 <Tag className="h-3 w-3" />
@@ -146,19 +165,29 @@ export default function ScheduleCard({
                 {passengers > 1 ? `total for ${passengers} pax` : 'per person'}
               </p>
             </div>
-            <Button asChild className="shrink-0">
-              <Link
-                to="/booking/new"
-                search={{
-                  scheduleId: schedule._id,
-                  date,
-                  passengers,
-                }}
-              >
-                Book Now
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
+            {selectable ? (
+              <div className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors ${
+                selected
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-muted-foreground/30'
+              }`}>
+                {selected && <Check className="h-4 w-4" />}
+              </div>
+            ) : (
+              <Button asChild className="shrink-0">
+                <Link
+                  to="/booking/new"
+                  search={{
+                    scheduleId: schedule._id,
+                    date,
+                    passengers,
+                  }}
+                >
+                  Book Now
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>

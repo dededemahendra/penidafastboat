@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useQuery } from 'convex/react'
+import { useState } from 'react'
+import { useQuery, useMutation } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import BookingQRCode from '@/components/BookingQRCode'
 import BookingStatusBadge from '@/components/BookingStatusBadge'
@@ -7,6 +8,18 @@ import { formatCurrency } from '@/lib/booking'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import {
   CheckCircle,
   Clock,
@@ -21,7 +34,11 @@ import {
   CreditCard,
   ArrowLeft,
   Ticket,
+  XCircle,
+  Loader2,
+  Repeat,
 } from 'lucide-react'
+import { toast } from 'sonner'
 
 export const Route = createFileRoute('/booking/$id')({
   component: BookingConfirmationPage,
@@ -29,10 +46,25 @@ export const Route = createFileRoute('/booking/$id')({
 
 function BookingConfirmationPage() {
   const { id } = Route.useParams()
+  const [cancelling, setCancelling] = useState(false)
 
   const booking = useQuery(api.bookings.getByReference, {
     bookingReference: id,
   })
+  const cancelBooking = useMutation(api.bookings.cancelBooking)
+
+  async function handleCancel() {
+    if (!booking) return
+    setCancelling(true)
+    try {
+      await cancelBooking({ bookingId: booking._id })
+      toast.success('Booking cancelled successfully')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to cancel booking')
+    } finally {
+      setCancelling(false)
+    }
+  }
 
   if (booking === undefined) {
     return (
@@ -77,7 +109,15 @@ function BookingConfirmationPage() {
     )
   }
 
+  const linkedBooking = booking?.linkedBooking ?? null
+  const isRoundTrip = !!linkedBooking
+
   const isPaid = booking.paymentStatus === 'paid'
+  const isCancelled = booking.bookingStatus === 'cancelled'
+  const isConfirmed = booking.bookingStatus === 'confirmed'
+  const totalAmount = isRoundTrip
+    ? booking.totalPrice + linkedBooking!.totalPrice
+    : booking.totalPrice
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -88,6 +128,12 @@ function BookingConfirmationPage() {
         </Link>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="font-medium text-foreground">Booking Confirmation</span>
+        {isRoundTrip && (
+          <Badge variant="secondary" className="ml-2 gap-1">
+            <Repeat className="h-3 w-3" />
+            Round-trip
+          </Badge>
+        )}
       </nav>
 
       {/* Progress Steps */}
@@ -119,7 +165,23 @@ function BookingConfirmationPage() {
       </div>
 
       {/* Status Banner */}
-      {isPaid ? (
+      {isCancelled ? (
+        <div className="mb-8 flex items-start gap-4 rounded-xl border border-red-500/20 bg-red-500/10 p-5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/20">
+            <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-foreground">
+              Booking Cancelled
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {booking.paymentStatus === 'refunded'
+                ? 'This booking has been cancelled and a refund has been issued.'
+                : 'This booking has been cancelled. No payment was charged.'}
+            </p>
+          </div>
+        </div>
+      ) : isPaid ? (
         <div className="mb-8 flex items-start gap-4 rounded-xl border border-green-500/20 bg-green-500/10 p-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-500/20">
             <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
@@ -150,7 +212,7 @@ function BookingConfirmationPage() {
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-5">
+      <div className="grid gap-6 lg:gap-8 lg:grid-cols-5">
         {/* Left column */}
         <div className="space-y-6 lg:col-span-3">
           {/* Booking Reference & Status */}
@@ -158,11 +220,16 @@ function BookingConfirmationPage() {
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  Booking Reference
+                  Booking Reference{isRoundTrip ? 's' : ''}
                 </p>
                 <p className="font-mono text-2xl font-bold tracking-wider text-foreground">
                   {booking.bookingReference}
                 </p>
+                {isRoundTrip && linkedBooking && (
+                  <p className="font-mono text-sm text-muted-foreground">
+                    {linkedBooking.bookingReference}
+                  </p>
+                )}
                 <div className="mt-2">
                   <BookingStatusBadge
                     paymentStatus={booking.paymentStatus}
@@ -181,6 +248,7 @@ function BookingConfirmationPage() {
             <CardHeader className="bg-muted/30 pb-4">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <MapPin className="h-5 w-5 text-primary" />
+                {isRoundTrip && <Badge variant="outline" className="text-xs">Outbound</Badge>}
                 Trip Details
               </CardTitle>
             </CardHeader>
@@ -243,6 +311,73 @@ function BookingConfirmationPage() {
             </CardContent>
           </Card>
 
+          {/* Return Trip Details */}
+          {isRoundTrip && linkedBooking && (
+            <Card className="overflow-hidden">
+              <CardHeader className="bg-muted/30 pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MapPin className="h-5 w-5 text-primary" />
+                  <Badge variant="outline" className="text-xs">Return</Badge>
+                  Trip Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 p-5">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <MapPin className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      {linkedBooking.route?.origin} &rarr; {linkedBooking.route?.destination}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      ~{linkedBooking.route?.durationMinutes} min journey
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <Calendar className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {new Date(
+                        linkedBooking.departureDate + 'T00:00:00',
+                      ).toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </p>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Clock className="h-3 w-3" />
+                      {linkedBooking.schedule?.departureTime} &rarr;{' '}
+                      {linkedBooking.schedule?.arrivalTime}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <Ship className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {linkedBooking.tenant?.companyName ?? 'Unknown'}
+                    </p>
+                    {linkedBooking.vessel && (
+                      <p className="text-sm text-muted-foreground">
+                        {linkedBooking.vessel.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Passengers */}
           <Card className="overflow-hidden">
             <CardHeader className="bg-muted/30 pb-4">
@@ -280,6 +415,9 @@ function BookingConfirmationPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2.5 p-5 text-sm">
+              {isRoundTrip && (
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Outbound</p>
+              )}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">
                   Base fare ({booking.passengers.length}&times;)
@@ -291,18 +429,58 @@ function BookingConfirmationPage() {
               {booking.retributionFee > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    Retribution fee (foreign passengers)
+                    Retribution fee
                   </span>
                   <span className="font-medium text-foreground">
                     {formatCurrency(booking.retributionFee)}
                   </span>
                 </div>
               )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span className="font-medium text-foreground">
+                  {formatCurrency(booking.totalPrice)}
+                </span>
+              </div>
+
+              {isRoundTrip && linkedBooking && (
+                <>
+                  <Separator />
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Return</p>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">
+                      Base fare ({linkedBooking.passengers.length}&times;)
+                    </span>
+                    <span className="font-medium text-foreground">
+                      {formatCurrency(linkedBooking.basePrice)}
+                    </span>
+                  </div>
+                  {linkedBooking.retributionFee > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">
+                        Retribution fee
+                      </span>
+                      <span className="font-medium text-foreground">
+                        {formatCurrency(linkedBooking.retributionFee)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span className="font-medium text-foreground">
+                      {formatCurrency(linkedBooking.totalPrice)}
+                    </span>
+                  </div>
+                </>
+              )}
+
               <Separator />
               <div className="flex justify-between text-base font-bold">
-                <span className="text-foreground">Total</span>
-                <span className="text-primary">
-                  {formatCurrency(booking.totalPrice)}
+                <span className="text-foreground">
+                  {isRoundTrip ? 'Round-trip Total' : 'Total'}
+                </span>
+                <span className={isCancelled ? 'text-muted-foreground line-through' : 'text-primary'}>
+                  {formatCurrency(totalAmount)}
                 </span>
               </div>
             </CardContent>
@@ -312,17 +490,27 @@ function BookingConfirmationPage() {
         {/* Right column: QR Code & Actions */}
         <div className="space-y-6 lg:col-span-2 lg:sticky lg:top-24 lg:self-start">
           {/* QR Code */}
-          {isPaid && (
+          {isPaid && !isCancelled && (
             <Card className="overflow-hidden">
               <CardHeader className="bg-muted/30 pb-4">
                 <CardTitle className="text-center text-lg">
-                  E-Ticket
+                  {isRoundTrip ? 'E-Tickets' : 'E-Ticket'}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col items-center gap-4 p-6">
-                <BookingQRCode data={booking.qrCode} size={180} />
+                {isRoundTrip && (
+                  <p className="text-xs font-medium text-muted-foreground">Outbound</p>
+                )}
+                <BookingQRCode data={booking.qrCode} size={isRoundTrip ? 150 : 180} />
+                {isRoundTrip && linkedBooking && (
+                  <>
+                    <Separator />
+                    <p className="text-xs font-medium text-muted-foreground">Return</p>
+                    <BookingQRCode data={linkedBooking.qrCode} size={150} />
+                  </>
+                )}
                 <p className="text-center text-xs text-muted-foreground">
-                  Present this QR code at the harbor for boarding
+                  Present {isRoundTrip ? 'these QR codes' : 'this QR code'} at the harbor for boarding
                 </p>
               </CardContent>
             </Card>
@@ -330,13 +518,13 @@ function BookingConfirmationPage() {
 
           {/* Actions */}
           <div className="flex flex-col gap-3">
-            {isPaid && (
+            {isPaid && !isCancelled && (
               <Button size="lg" className="w-full" onClick={() => window.print()}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print Ticket
               </Button>
             )}
-            {!isPaid && (
+            {!isPaid && isConfirmed && (
               <Button size="lg" className="w-full" asChild>
                 <Link
                   to="/booking/checkout/$id"
@@ -347,6 +535,52 @@ function BookingConfirmationPage() {
                 </Link>
               </Button>
             )}
+
+            {/* Cancel Booking */}
+            {isConfirmed && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <XCircle className="mr-2 h-4 w-4" />
+                    Cancel Booking
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Cancel this booking?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {isPaid
+                        ? 'This booking will be cancelled and a refund will be issued. This action cannot be undone.'
+                        : 'This booking will be cancelled. This action cannot be undone.'}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={cancelling}>
+                      Keep Booking
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleCancel}
+                      disabled={cancelling}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      {cancelling ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Cancelling...
+                        </>
+                      ) : (
+                        'Yes, Cancel Booking'
+                      )}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+
             <Button variant="outline" size="lg" className="w-full" asChild>
               <Link to="/">
                 <Home className="mr-2 h-4 w-4" />

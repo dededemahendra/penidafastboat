@@ -5,6 +5,8 @@ export const searchSchema = z.object({
   destination: z.string().min(1, 'Select destination'),
   date: z.string().min(1, 'Select date'),
   passengers: z.coerce.number().min(1, 'At least 1 passenger').max(20, 'Max 20 passengers'),
+  tripType: z.enum(['one-way', 'round-trip']).default('one-way'),
+  returnDate: z.string().optional(),
 })
 
 export type SearchValues = z.infer<typeof searchSchema>
