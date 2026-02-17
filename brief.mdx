@@ -1,0 +1,746 @@
+# Fastboat Booking System - Development Brief
+
+## 🎯 Project Goal
+
+Build a **multitenant SaaS platform** for fastboat ticketing in Bali that **automatically collects and splits retribution fees** from foreign tourists. The system connects passengers, boat operators, and government in one platform with real-time data synchronization.
+
+---
+
+## 👥 Three User Types
+
+### 1. Passengers (Public)
+
+**Purpose**: Book fastboat tickets online  
+**Key Actions**: Search schedules → Book → Pay → Get e-ticket with QR code
+
+### 2. Boat Operators (Tenants)
+
+**Purpose**: Manage schedules, bookings, and check-ins  
+**Key Actions**: Create schedules → View bookings → Scan QR codes → Track revenue
+
+### 3. Government
+
+**Purpose**: Monitor retribution fee collection in real-time  
+**Key Actions**: View statistics → Export reports → Audit transactions
+
+---
+
+## 🚢 Routes Covered
+
+- Sanur ↔ Nusa Penida
+- Sanur ↔ Nusa Lembongan
+- Kusamba ↔ Nusa Penida
+- Kusamba ↔ Nusa Lembongan
+- Nusa Penida ↔ Nusa Lembongan
+
+---
+
+## 🛠 Technology Stack
+
+### Frontend
+
+- **Framework**: TanStack Start
+- **UI Components**: shadcn/ui from shadcnstudio.com
+- **Dashboard Style**: TailAdmin (https://tailadmin.com/) design patterns
+- **Animations**: Magic UI (magicui.design)
+- **Styling**: Tailwind CSS with custom color scheme
+- **Forms**: React Hook Form + Zod
+
+### Backend
+
+- **Platform**: Convex
+- **Auth**: Better Auth
+- **Payment**: Midtrans (Indonesian gateway)
+- **Email**: Resend
+- **QR Codes**: qrcode.react
+- **PDF**: react-pdf
+
+---
+
+## 🎨 Design System
+
+### Color Scheme (From CSS Variables)
+
+**Light Mode:**
+
+```css
+--primary: oklch(0.6231 0.188 259.8145) /* Blue/Purple */
+  --secondary: oklch(0.9276 0.0058 264.5313) /* Light Gray */
+  --accent: oklch(0.9276 0.0058 264.5313) /* Light Gray */
+  --destructive: oklch(0.6368 0.2078 25.3313) /* Red/Orange */
+  --muted: oklch(0.967 0.0029 264.5419) /* Very Light Gray */
+  --border: oklch(0.9276 0.0058 264.5313) /* Light Gray */;
+```
+
+**Dark Mode:**
+
+```css
+--primary: oklch(0.6165 0.215 11.5611) /* Orange/Red */
+  --secondary: oklch(0.2178 0 0) /* Dark Gray */
+  --accent: oklch(0.871 0.2195 148.0249) /* Cyan/Turquoise */
+  --destructive: oklch(0.6822 0.2063 24.431) /* Bright Red */
+  --muted: oklch(0.1957 0 0) /* Darker Gray */ --border: oklch(0.2768 0 0)
+  /* Medium Dark Gray */;
+```
+
+### Typography
+
+```css
+--font-sans:
+  ui-sans-serif, system-ui, sans-serif --font-mono: 'JetBrains Mono', monospace;
+```
+
+### Radius
+
+- Light: `0.5rem` (8px)
+- Dark: `0.25rem` (4px)
+
+### Dashboard Style: TailAdmin
+
+- Clean, modern admin dashboard
+- Sidebar navigation with icons
+- Card-based layouts
+- Data tables with actions
+- Charts and statistics cards
+- Minimalist design with good spacing
+- Professional color schemes
+
+---
+
+## 🗄️ Database Schema (Convex)
+
+```typescript
+// convex/schema.ts
+import { defineSchema, defineTable } from 'convex/server'
+import { v } from 'convex/values'
+
+export default defineSchema({
+  // Authentication
+  users: defineTable({
+    email: v.string(),
+    name: v.string(),
+    role: v.union(
+      v.literal('passenger'),
+      v.literal('operator'),
+      v.literal('government'),
+    ),
+    tenantId: v.optional(v.id('tenants')),
+    phone: v.optional(v.string()),
+    nationality: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index('by_email', ['email'])
+    .index('by_tenant', ['tenantId']),
+
+  // Boat Operators (Tenants)
+  tenants: defineTable({
+    companyName: v.string(),
+    subdomain: v.string(), // e.g., "bluewater"
+    logo: v.optional(v.id('_storage')),
+    contact: v.object({
+      email: v.string(),
+      phone: v.string(),
+      address: v.string(),
+    }),
+    bankAccount: v.object({
+      accountName: v.string(),
+      accountNumber: v.string(),
+      bankName: v.string(),
+    }),
+    isActive: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index('by_subdomain', ['subdomain'])
+    .index('by_active', ['isActive']),
+
+  // Vessels (Boats)
+  vessels: defineTable({
+    tenantId: v.id('tenants'),
+    name: v.string(),
+    capacity: v.number(),
+    registrationNumber: v.string(),
+    isActive: v.boolean(),
+    createdAt: v.number(),
+  }).index('by_tenant_active', ['tenantId', 'isActive']),
+
+  // Routes
+  routes: defineTable({
+    origin: v.string(), // "Sanur", "Kusamba", "Nusa Penida", "Nusa Lembongan"
+    destination: v.string(),
+    durationMinutes: v.number(),
+    distanceKm: v.number(),
+    isActive: v.boolean(),
+  }).index('by_active', ['isActive']),
+
+  // Schedules
+  schedules: defineTable({
+    tenantId: v.id('tenants'),
+    routeId: v.id('routes'),
+    vesselId: v.id('vessels'),
+    departureTime: v.string(), // "09:00"
+    arrivalTime: v.string(), // "10:15"
+    daysOfWeek: v.array(v.number()), // [0,1,2,3,4,5,6] for Mon-Sun
+    basePrice: v.number(), // IDR per person
+    totalSeats: v.number(),
+    isActive: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index('by_tenant_active', ['tenantId', 'isActive'])
+    .index('by_route_active', ['routeId', 'isActive']),
+
+  // Bookings
+  bookings: defineTable({
+    tenantId: v.id('tenants'),
+    scheduleId: v.id('schedules'),
+    userId: v.id('users'),
+    bookingReference: v.string(), // "FB-20260315-ABCD"
+    departureDate: v.string(), // "2026-03-15"
+
+    // Passengers
+    passengers: v.array(
+      v.object({
+        name: v.string(),
+        nationality: v.string(),
+        idNumber: v.string(), // KTP or Passport
+        email: v.string(),
+        phone: v.string(),
+      }),
+    ),
+
+    // Pricing
+    basePrice: v.number(), // Total base price for all passengers
+    retributionFee: v.number(), // Total retribution fee
+    totalPrice: v.number(), // basePrice + retributionFee
+
+    // Payment (Midtrans)
+    paymentStatus: v.union(
+      v.literal('pending'),
+      v.literal('paid'),
+      v.literal('failed'),
+      v.literal('refunded'),
+    ),
+    paymentMethod: v.optional(v.string()),
+    midtransOrderId: v.optional(v.string()),
+    midtransTransactionId: v.optional(v.string()),
+    paidAt: v.optional(v.number()),
+
+    // Status
+    bookingStatus: v.union(
+      v.literal('confirmed'),
+      v.literal('cancelled'),
+      v.literal('completed'),
+    ),
+    isCheckedIn: v.boolean(),
+    checkedInAt: v.optional(v.number()),
+
+    // QR Code
+    qrCode: v.string(),
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_tenant', ['tenantId'])
+    .index('by_reference', ['bookingReference'])
+    .index('by_user', ['userId'])
+    .index('by_schedule_date', ['scheduleId', 'departureDate'])
+    .index('by_payment_status', ['paymentStatus']),
+
+  // Retributions (Government Tracking)
+  retributions: defineTable({
+    bookingId: v.id('bookings'),
+    tenantId: v.id('tenants'),
+    amount: v.number(),
+    passengerCount: v.number(), // Number of foreign passengers
+    routeOrigin: v.string(),
+    routeDestination: v.string(),
+    collectedAt: v.number(),
+    status: v.union(v.literal('collected'), v.literal('settled')),
+    settledAt: v.optional(v.number()),
+  })
+    .index('by_booking', ['bookingId'])
+    .index('by_tenant', ['tenantId'])
+    .index('by_collected_date', ['collectedAt'])
+    .index('by_status', ['status']),
+})
+```
+
+---
+
+## 🔐 Authentication (Better Auth)
+
+### Setup
+
+```typescript
+// lib/auth.ts
+import { betterAuth } from 'better-auth'
+import { convexAdapter } from '@better-auth/convex'
+
+export const auth = betterAuth({
+  database: convexAdapter({
+    url: process.env.CONVEX_URL!,
+  }),
+  emailAndPassword: {
+    enabled: true,
+  },
+  user: {
+    additionalFields: {
+      role: { type: 'string', required: true },
+      tenantId: { type: 'string', required: false },
+      nationality: { type: 'string', required: false },
+    },
+  },
+})
+
+// Client hooks
+import { createAuthClient } from 'better-auth/react'
+
+export const authClient = createAuthClient({
+  baseURL: process.env.NEXT_PUBLIC_APP_URL!,
+})
+
+export const { useSession, signIn, signOut, signUp } = authClient
+```
+
+---
+
+## 💳 Payment Integration (Midtrans)
+
+### Flow
+
+1. User completes booking form
+2. Create Midtrans Snap token
+3. Open Midtrans payment popup
+4. User pays via Credit Card / Bank Transfer / E-Wallet
+5. Midtrans sends webhook to Convex
+6. Convex processes payment:
+   - Update booking status to "paid"
+   - Split: Base price → operator, Retribution → government
+   - Create retribution record
+   - Send confirmation email
+
+### Code Structure
+
+```typescript
+// convex/payments.ts
+export const createPayment = action({
+  args: { bookingId: v.id('bookings') },
+  handler: async (ctx, args) => {
+    // Call Midtrans Snap API
+    // Return token for popup
+  },
+})
+
+export const handleWebhook = action({
+  args: { orderId, transactionStatus, transactionId },
+  handler: async (ctx, args) => {
+    // Verify webhook
+    // Mark booking as paid
+    // Create retribution record
+    // Send email
+  },
+})
+```
+
+---
+
+## 📂 Frontend Structure (TanStack Start)
+
+```
+app/
+├── routes/
+│   ├── __root.tsx                  # Root layout
+│   ├── index.tsx                   # Homepage
+│   ├── search.tsx                  # Search results
+│   ├── auth/
+│   │   ├── login.tsx
+│   │   └── register.tsx
+│   ├── booking/
+│   │   ├── new.tsx                 # Booking form
+│   │   ├── checkout.$id.tsx        # Payment
+│   │   └── $id.tsx                 # Booking details
+│   ├── my-bookings.tsx
+│   ├── dashboard/                  # Operator portal
+│   │   ├── _layout.tsx             # TailAdmin sidebar
+│   │   ├── index.tsx               # Stats dashboard
+│   │   ├── schedules.tsx
+│   │   ├── bookings.tsx
+│   │   ├── checkin.tsx
+│   │   ├── reports.tsx
+│   │   ├── fleet.tsx
+│   │   └── settings.tsx
+│   └── government/                 # Government portal
+│       ├── _layout.tsx
+│       ├── index.tsx
+│       ├── retributions.tsx
+│       ├── analytics.tsx
+│       └── reports.tsx
+├── components/
+│   ├── ui/                         # shadcn components
+│   ├── dashboard/                  # TailAdmin-style components
+│   │   ├── Sidebar.tsx
+│   │   ├── Header.tsx
+│   │   ├── StatCard.tsx
+│   │   ├── DataTable.tsx
+│   │   └── ChartCard.tsx
+│   ├── booking/
+│   │   ├── SearchForm.tsx
+│   │   ├── ScheduleCard.tsx
+│   │   └── PassengerForm.tsx
+│   └── shared/
+│       ├── Navbar.tsx
+│       ├── Footer.tsx
+│       └── QRScanner.tsx
+└── lib/
+    ├── convex.ts
+    ├── auth.ts
+    └── utils.ts
+```
+
+---
+
+## 🎯 Core Features
+
+### 1. Automatic Retribution Fee Calculation
+
+```typescript
+const RETRIBUTION_FEE = 25000 // IDR per foreign passenger
+
+function calculatePricing(passengers: Passenger[], basePrice: number) {
+  const totalPassengers = passengers.length
+  const foreignPassengers = passengers.filter(
+    (p) => p.nationality !== 'Indonesia',
+  ).length
+
+  return {
+    basePrice: basePrice * totalPassengers,
+    retributionFee: RETRIBUTION_FEE * foreignPassengers,
+    totalPrice:
+      basePrice * totalPassengers + RETRIBUTION_FEE * foreignPassengers,
+  }
+}
+```
+
+### 2. Multi-Tenancy
+
+- Each operator gets: `{subdomain}.fastboat.id`
+- Data isolation via `tenantId` in all queries
+- Subdomain detection via middleware
+
+### 3. QR Code Check-In
+
+- Generate QR on booking creation
+- Scan QR with device camera
+- One-time use validation
+- Real-time status update
+
+### 4. Real-Time Updates (Convex)
+
+- Dashboard stats auto-refresh
+- Booking list live updates
+- Government retribution tracking
+- Check-in status sync
+
+---
+
+## 🖥️ TailAdmin Dashboard Style Guide
+
+### Layout Structure
+
+```
+┌─────────────────────────────────────────┐
+│ [Logo]  Dashboard   [Search] [🔔] [👤] │ ← Header (sticky)
+├────────┬────────────────────────────────┤
+│        │                                │
+│ 📊 Dash│  Stats Cards Row               │
+│ 📅 Sche│  ┌─────┐ ┌─────┐ ┌─────┐     │
+│ 🎫 Book│  │ 📊  │ │ 💰  │ │ ✅  │     │
+│ ✅ Chck│  │ 450 │ │ 6.7M│ │ 380 │     │
+│ 📊 Repo│  └─────┘ └─────┘ └─────┘     │
+│ 🚤 Flee│                                │
+│ ⚙️ Sett│  Charts & Tables               │
+│        │  [Revenue Chart]               │
+│        │  [Recent Bookings Table]       │
+│        │                                │
+└────────┴────────────────────────────────┘
+```
+
+### Component Patterns
+
+**Stat Card:**
+
+```tsx
+<Card className="bg-card p-6">
+  <div className="flex items-center justify-between">
+    <div>
+      <p className="text-sm text-muted-foreground">Total Bookings</p>
+      <h3 className="text-2xl font-bold">450</h3>
+      <p className="text-xs text-accent">+12% from last month</p>
+    </div>
+    <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+      <TicketIcon className="h-6 w-6 text-primary" />
+    </div>
+  </div>
+</Card>
+```
+
+**Sidebar Navigation:**
+
+```tsx
+<aside className="w-64 h-screen bg-sidebar border-r border-sidebar-border">
+  <div className="p-6">
+    <img src="/logo.svg" alt="Logo" className="h-8" />
+  </div>
+  <nav className="space-y-1 px-3">
+    <NavLink to="/dashboard" icon={<LayoutDashboard />}>
+      Dashboard
+    </NavLink>
+    <NavLink to="/dashboard/schedules" icon={<Calendar />}>
+      Schedules
+    </NavLink>
+    {/* ... */}
+  </nav>
+</aside>
+```
+
+**Data Table:**
+
+```tsx
+<Card>
+  <CardHeader>
+    <CardTitle>Recent Bookings</CardTitle>
+  </CardHeader>
+  <CardContent>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Reference</TableHead>
+          <TableHead>Passenger</TableHead>
+          <TableHead>Route</TableHead>
+          <TableHead>Amount</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>{/* Rows... */}</TableBody>
+    </Table>
+  </CardContent>
+</Card>
+```
+
+### Color Usage
+
+- **Primary**: Main actions, active states, highlights
+- **Accent**: Secondary actions, hover states, accents
+- **Muted**: Backgrounds, disabled states
+- **Destructive**: Delete buttons, error states
+- **Border**: Dividers, card outlines
+
+---
+
+## 🚀 Development Phases (10 Weeks)
+
+### Phase 1: Foundation (Weeks 1-2)
+
+- [ ] Initialize TanStack Start project
+- [ ] Setup Convex + Better Auth
+- [ ] Configure Midtrans
+- [ ] Create database schema
+- [ ] Setup shadcn/ui with custom colors
+- [ ] Build authentication (login/register)
+
+### Phase 2: Public Booking (Weeks 3-4)
+
+- [ ] Homepage with search
+- [ ] Search results page
+- [ ] Booking form with passenger details
+- [ ] Retribution fee calculation logic
+- [ ] Midtrans payment integration
+- [ ] Booking confirmation with QR code
+- [ ] Email notifications
+
+### Phase 3: Operator Dashboard (Weeks 5-6)
+
+- [ ] TailAdmin-style layout (sidebar + header)
+- [ ] Stats dashboard with cards & charts
+- [ ] Schedule management (CRUD)
+- [ ] Booking list with filters
+- [ ] QR code check-in system
+- [ ] Revenue reports
+- [ ] Fleet management
+
+### Phase 4: Government Portal (Weeks 7-8)
+
+- [ ] Dashboard layout
+- [ ] Retribution tracking table
+- [ ] Analytics charts
+- [ ] Report generation
+- [ ] Data export (CSV/Excel/PDF)
+
+### Phase 5: Polish & Deploy (Weeks 9-10)
+
+- [ ] Mobile responsiveness
+- [ ] Dark mode
+- [ ] Multi-language (EN/ID)
+- [ ] Performance optimization
+- [ ] Testing
+- [ ] Production deployment
+
+---
+
+## ✅ Success Criteria
+
+### Functional
+
+- ✅ Passenger books ticket in < 3 minutes
+- ✅ Foreign tourist retribution auto-calculated
+- ✅ Payment processed via Midtrans
+- ✅ Operator checks in passenger via QR scan
+- ✅ Government sees real-time retribution data
+
+### Technical
+
+- ✅ Multi-tenant isolation (no data leaks)
+- ✅ Real-time updates via Convex subscriptions
+- ✅ Mobile responsive (all pages)
+- ✅ Page load < 2 seconds
+- ✅ 99%+ uptime
+
+### Design
+
+- ✅ TailAdmin dashboard aesthetic
+- ✅ Custom color scheme applied
+- ✅ Dark mode support
+- ✅ Professional, clean UI
+
+---
+
+## 📦 Installation & Setup
+
+```bash
+# 1. Create project
+npx create-tanstack-start@latest fastboat-app
+cd fastboat-app
+
+# 2. Install dependencies
+npm install convex better-auth @better-auth/convex
+npm install midtrans-client qrcode.react react-pdf
+npm install recharts date-fns
+npm install react-hook-form zod @hookform/resolvers
+
+# 3. Install shadcn components
+npx shadcn@latest init
+npx shadcn@latest add button card input select table
+npx shadcn@latest add form dialog dropdown-menu
+npx shadcn@latest add calendar toast tabs badge
+
+# 4. Setup Convex
+npx convex dev
+
+# 5. Configure environment variables
+# .env.local
+CONVEX_URL=https://xxx.convex.cloud
+NEXT_PUBLIC_CONVEX_URL=https://xxx.convex.cloud
+MIDTRANS_SERVER_KEY=your-key
+MIDTRANS_CLIENT_KEY=your-key
+NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=your-key
+RESEND_API_KEY=your-key
+BETTER_AUTH_SECRET=your-secret
+BETTER_AUTH_URL=http://localhost:3000
+
+# 6. Start development
+npm run dev
+```
+
+---
+
+## 🎨 Applying Custom Colors
+
+### 1. Update `app/globals.css`
+
+Copy the provided CSS variables from the document into your `globals.css` file.
+
+### 2. Tailwind Config
+
+```js
+// tailwind.config.js
+module.exports = {
+  darkMode: ['class'],
+  content: ['./app/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        primary: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        // ... rest from CSS variables
+      },
+      borderRadius: {
+        lg: 'var(--radius)',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
+      },
+    },
+  },
+}
+```
+
+---
+
+## 📊 Key Metrics to Track
+
+### Passengers
+
+- Booking conversion rate
+- Average booking time
+- Payment success rate
+
+### Operators
+
+- Bookings per day
+- Revenue (gross/net/retribution)
+- Check-in rate
+- No-show rate
+
+### Government
+
+- Total retribution collected
+- Foreign tourist count
+- Popular routes
+- Operator compliance
+
+---
+
+## 🔒 Security Checklist
+
+- [ ] All Convex queries validate user role
+- [ ] Tenant isolation enforced
+- [ ] Payment webhook signature verified
+- [ ] QR codes signed and encrypted
+- [ ] Rate limiting on booking endpoints
+- [ ] HTTPS only in production
+- [ ] Environment secrets secured
+
+---
+
+## 🎯 Priority Order
+
+**Build in this sequence:**
+
+1. **Database + Auth** (Week 1-2)
+2. **Booking Flow** (Week 3-4): Search → Book → Pay → Confirm
+3. **Operator Dashboard** (Week 5-6): Schedules → Bookings → Check-in
+4. **Government Portal** (Week 7-8): Retributions → Analytics
+5. **Polish** (Week 9-10): Mobile + Testing + Deploy
+
+---
+
+## 📞 Support
+
+For questions or clarifications during development, reach out to the project owner.
+
+---
+
+**Ready to build!** 🚀  
+Start with Phase 1: Setup the project, configure Convex, and build the authentication system.
