@@ -1,4 +1,5 @@
 import { query, mutation, internalMutation, internalQuery } from './_generated/server'
+import { internal } from './_generated/api'
 import { v } from 'convex/values'
 import {
   RETRIBUTION_FEE_PER_FOREIGN_PASSENGER,
@@ -553,6 +554,21 @@ export const updatePaymentStatus = internalMutation({
       paidAt: args.paidAt,
       updatedAt: Date.now(),
     })
+
+    // Send booking confirmation email (only for one-way and outbound legs)
+    if (args.paymentStatus === 'paid' && booking.tripType !== 'return') {
+      const primaryPassenger = booking.passengers[0]
+      if (primaryPassenger?.email) {
+        console.log('[bookings] Scheduling confirmation email for', booking.bookingReference, '→', primaryPassenger.email)
+        await ctx.scheduler.runAfter(0, internal.emails.sendBookingConfirmation, {
+          bookingId: args.bookingId,
+          toEmail: primaryPassenger.email,
+          toName: primaryPassenger.name,
+        })
+      } else {
+        console.warn('[bookings] No email address for booking', booking.bookingReference, '— skipping confirmation email')
+      }
+    }
 
     // Create retribution record if paid and there's a retribution fee
     if (args.paymentStatus === 'paid' && booking.retributionFee > 0) {

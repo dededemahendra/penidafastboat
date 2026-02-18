@@ -1,5 +1,41 @@
-import { query, mutation } from './_generated/server'
 import { v } from 'convex/values'
+import { mutation, query } from './_generated/server'
+
+const PORT_CODE_OVERRIDES: Record<string, string> = {
+  sanur: 'SNR',
+  kusamba: 'KSB',
+  'nusa penida': 'NPD',
+  'nusa lembongan': 'NLB',
+}
+
+function getPortCode(portName: string) {
+  const normalized = portName.trim().toLowerCase()
+  const knownCode = PORT_CODE_OVERRIDES[normalized]
+  if (knownCode) return knownCode
+
+  const generated = portName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase())
+    .join('')
+    .slice(0, 3)
+
+  return generated || 'PRT'
+}
+
+function hashString(input: string) {
+  let hash = 0
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash << 5) - hash + input.charCodeAt(i)
+    hash |= 0
+  }
+  return Math.abs(hash)
+}
+
+function createPierCode(origin: string, scheduleId: string) {
+  const gateNumber = (hashString(scheduleId) % 12) + 1
+  return `${getPortCode(origin)}-${String(gateNumber).padStart(2, '0')}`
+}
 
 export const search = query({
   args: {
@@ -163,6 +199,66 @@ export const listByTenant = query({
   },
 })
 
+export const listPublicBoard = query({
+  args: {
+    refreshToken: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    void args.refreshToken
+
+    const schedules = await ctx.db.query('schedules').collect()
+    const activeSchedules = schedules.filter((schedule) => schedule.isActive)
+
+    const routeCache = new Map()
+    const tenantCache = new Map()
+    const vesselCache = new Map()
+
+    const results = []
+
+    for (const schedule of activeSchedules) {
+      let route = routeCache.get(schedule.routeId)
+      if (route === undefined) {
+        route = await ctx.db.get(schedule.routeId)
+        routeCache.set(schedule.routeId, route)
+      }
+      if (!route || !route.isActive) continue
+
+      let tenant = tenantCache.get(schedule.tenantId)
+      if (tenant === undefined) {
+        tenant = await ctx.db.get(schedule.tenantId)
+        tenantCache.set(schedule.tenantId, tenant)
+      }
+      if (!tenant || !tenant.isActive) continue
+
+      let vessel = vesselCache.get(schedule.vesselId)
+      if (vessel === undefined) {
+        vessel = await ctx.db.get(schedule.vesselId)
+        vesselCache.set(schedule.vesselId, vessel)
+      }
+      if (!vessel || !vessel.isActive) continue
+
+      results.push({
+        _id: schedule._id,
+        routeId: schedule.routeId,
+        vesselId: schedule.vesselId,
+        daysOfWeek: schedule.daysOfWeek,
+        departureTime: schedule.departureTime,
+        arrivalTime: schedule.arrivalTime,
+        durationMinutes: route.durationMinutes,
+        origin: route.origin,
+        destination: route.destination,
+        operatorName: tenant.companyName,
+        vesselName: vessel.name,
+        vesselCode: vessel.registrationNumber,
+        pierCode: createPierCode(route.origin, String(schedule._id)),
+      })
+    }
+
+    results.sort((a, b) => a.departureTime.localeCompare(b.departureTime))
+    return results
+  },
+})
+
 export const create = mutation({
   args: {
     tenantId: v.id('tenants'),
@@ -202,10 +298,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { scheduleId, ...updates } = args
-    const filtered = Object.fromEntries(
-      Object.entries(updates).filter(([, v]) => v !== undefined),
-    )
-    await ctx.db.patch(scheduleId, filtered)
+    await ctx.db.patch(scheduleId, updates)
   },
 })
 

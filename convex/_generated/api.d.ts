@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
+import type * as emails from "../emails.js";
 import type * as government from "../government.js";
 import type * as http from "../http.js";
 import type * as lib_constants from "../lib/constants.js";
@@ -31,6 +32,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   bookings: typeof bookings;
+  emails: typeof emails;
   government: typeof government;
   http: typeof http;
   "lib/constants": typeof lib_constants;

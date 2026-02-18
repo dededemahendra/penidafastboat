@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as PublicScheduleRouteImport } from './routes/public-schedule'
 import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as MyBookingsRouteImport } from './routes/my-bookings'
 import { Route as GovernmentRouteImport } from './routes/government'
@@ -37,6 +38,11 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicScheduleRoute = PublicScheduleRouteImport.update({
+  id: '/public-schedule',
+  path: '/public-schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OperatorRoute = OperatorRouteImport.update({
@@ -160,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/government': typeof GovernmentRouteWithChildren
   '/my-bookings': typeof MyBookingsRoute
   '/operator': typeof OperatorRouteWithChildren
+  '/public-schedule': typeof PublicScheduleRoute
   '/search': typeof SearchRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/my-bookings': typeof MyBookingsRoute
+  '/public-schedule': typeof PublicScheduleRoute
   '/search': typeof SearchRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/government': typeof GovernmentRouteWithChildren
   '/my-bookings': typeof MyBookingsRoute
   '/operator': typeof OperatorRouteWithChildren
+  '/public-schedule': typeof PublicScheduleRoute
   '/search': typeof SearchRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/government'
     | '/my-bookings'
     | '/operator'
+    | '/public-schedule'
     | '/search'
     | '/auth/login'
     | '/auth/register'
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/my-bookings'
+    | '/public-schedule'
     | '/search'
     | '/auth/login'
     | '/auth/register'
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/government'
     | '/my-bookings'
     | '/operator'
+    | '/public-schedule'
     | '/search'
     | '/auth/login'
     | '/auth/register'
@@ -316,6 +328,7 @@ export interface RootRouteChildren {
   GovernmentRoute: typeof GovernmentRouteWithChildren
   MyBookingsRoute: typeof MyBookingsRoute
   OperatorRoute: typeof OperatorRouteWithChildren
+  PublicScheduleRoute: typeof PublicScheduleRoute
   SearchRoute: typeof SearchRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
@@ -332,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/public-schedule': {
+      id: '/public-schedule'
+      path: '/public-schedule'
+      fullPath: '/public-schedule'
+      preLoaderRoute: typeof PublicScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operator': {
@@ -549,6 +569,7 @@ const rootRouteChildren: RootRouteChildren = {
   GovernmentRoute: GovernmentRouteWithChildren,
   MyBookingsRoute: MyBookingsRoute,
   OperatorRoute: OperatorRouteWithChildren,
+  PublicScheduleRoute: PublicScheduleRoute,
   SearchRoute: SearchRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,

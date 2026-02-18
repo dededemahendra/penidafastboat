@@ -17,11 +17,10 @@ import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import PostHogProvider from '../integrations/posthog/provider'
 
-import { Toaster } from '@/components/ui/sonner'
 
 import appCss from '../styles.css?url'
-
 import type { QueryClient } from '@tanstack/react-query'
+import { Toaster } from '@/components/ui/sonner'
 
 interface MyRouterContext {
   queryClient: QueryClient
@@ -59,8 +58,11 @@ function RootComponent() {
       m.pathname.startsWith('/operator') ||
       m.pathname.startsWith('/government'),
   )
+  const isPublicBoardRoute = matches.some((m) =>
+    m.pathname.startsWith('/public-schedule'),
+  )
 
-  if (isOperatorRoute) {
+  if (isOperatorRoute || isPublicBoardRoute) {
     return <Outlet />
   }
 
